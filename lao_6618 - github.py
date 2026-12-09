@@ -3808,9 +3808,10 @@ def xian():
     <div class="warning-text">⚠️ 以下跳转网站均不是《周闻》网站，请注意网络安全！</div>
     <button class="xian-btn gov" onclick="window.open('https://www.gov.cn/zhengce/', '_blank')">中国政府网</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
-    <button class="xian-btn bilibili" onclick="window.open('https://space.bilibili.com/23947287?spm_id_from=333.337.0.0', '_blank')">bilibili小约翰可汗</button>
-    <button class="xian-btn bj" onclick="window.open('https://class3-manager-05439.app.workbuddy.host/?sharecode=UJVMT4UEYB', '_blank')">班级管理</button>
-    <button class="xian-btn yy" onclick="window.open(':https://english-tier-checkin-67071.app.workbuddy.host/?sharecode=3DRWZQRLEZ&v=3&_b=20261126-3#/s', '_blank')">英语打卡</button>
+        <button class="xian-btn bilibili" onclick="window.open('https://space.bilibili.com/23947287?spm_id_from=333.337.0.0', '_blank')">bilibili小约翰可汗</button>
+        <button class="xian-btn bj" onclick="window.open('lao6618.cn', '_blank')">班级管理</button>
+        <button class="xian-btn yy" onclick="window.open('lao6618.cn', '_blank')">英语打卡</button>
+        <button class="xian-btn wysz" onclick="window.open('lao6618.cn', '_blank')">网页十中，啊不，时钟</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
