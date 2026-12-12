@@ -163,7 +163,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1, x_for=1)
 # ====================== ProxyFix 中间件结束 ======================
 
-app.secret_key = "weekly_news_6618_secret_key"
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-secret-change-me")
 
 # ====================== 自定义日志中间件 ======================
 # 显式使用 UTF-8，避免服务器 locale 是 GBK/GB18030 时 access.log 写成非 UTF-8，
@@ -384,95 +384,90 @@ def check_admin_access(f):
 
 # 用户数据
 user_data = [
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "赵六", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "张三", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "李四", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
-    {"kaohao": "12345678901", "password": "123456", "name": "王五", "gender": "", "position": "", "status": "", "nickname": "", "primary_school": "", "birthday": "", "achievement": "", "contact": ""},
+    # 示例数据：姓名、考号、生日、学校等均为虚构；管理员演示密码 123456，部署后请立即修改。
+    {"kaohao": "10000000001", "password": "", "name": "同学01", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000002", "password": "", "name": "同学02", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000003", "password": "123456", "name": "同学03", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000004", "password": "", "name": "同学04", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000005", "password": "", "name": "同学05", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000006", "password": "", "name": "同学06", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000007", "password": "", "name": "同学07", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000008", "password": "", "name": "同学08", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000009", "password": "", "name": "同学09", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000010", "password": "", "name": "同学10", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000011", "password": "", "name": "同学11", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000012", "password": "", "name": "同学12", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000013", "password": "", "name": "同学13", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000014", "password": "", "name": "同学14", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000015", "password": "", "name": "同学15", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000016", "password": "", "name": "同学16", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000017", "password": "", "name": "同学17", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000018", "password": "", "name": "同学18", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000019", "password": "", "name": "同学19", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000020", "password": "", "name": "同学20", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000021", "password": "", "name": "同学21", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000022", "password": "", "name": "同学22", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000023", "password": "", "name": "同学23", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000024", "password": "", "name": "同学24", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000025", "password": "", "name": "同学25", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000026", "password": "", "name": "同学26", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000027", "password": "", "name": "同学27", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000028", "password": "", "name": "同学28", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000029", "password": "", "name": "同学29", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000030", "password": "", "name": "同学30", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000031", "password": "", "name": "同学31", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000032", "password": "", "name": "同学32", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000033", "password": "", "name": "同学33", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000034", "password": "", "name": "同学34", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000035", "password": "", "name": "同学35", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000036", "password": "", "name": "同学36", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000037", "password": "", "name": "同学37", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000038", "password": "", "name": "同学38", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000039", "password": "", "name": "同学39", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000040", "password": "", "name": "同学40", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000041", "password": "", "name": "同学41", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000042", "password": "", "name": "同学42", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000043", "password": "", "name": "同学43", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000044", "password": "", "name": "同学44", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000045", "password": "", "name": "同学45", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000046", "password": "", "name": "同学46", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000047", "password": "", "name": "同学47", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000048", "password": "", "name": "同学48", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000049", "password": "", "name": "同学49", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000050", "password": "", "name": "同学50", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000051", "password": "", "name": "同学51", "gender": "女生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000052", "password": "", "name": "同学52", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000053", "password": "", "name": "公共账号", "gender": "无", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
+    {"kaohao": "10000000054", "password": "", "name": "同学54", "gender": "男生", "position": "无", "status": "无", "nickname": "无", "primary_school": "无", "birthday": "无", "achievement": "无", "contact": "无"},
 ]
 
-hidden_users = ["", "", ""]
+hidden_users = ["10000000052", "10000000053", "10000000054"]
 privacy_settings = {}
 
 teacher_data = [
-    {"name": "张三", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "李四", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "王五", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "赵六", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "张三", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "李四", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "王五", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "赵六", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "张三", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "李四", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "王五", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "赵六", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "张三", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "李四", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "王五", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "赵六", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "张三", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "李四", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "王五", "subject": "", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师01", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "5", "fun": "5", "discipline": "1", "progress": "8", "like": "7", "achievement": ""},
+    {"name": "教师02", "subject": "数学", "nickname": "", "position": "", "age": "", "content": "7", "fun": "8", "discipline": "6", "progress": "8", "like": "9", "achievement": ""},
+    {"name": "教师03", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "8", "fun": "3", "discipline": "9", "progress": "-11451410086", "like": "7", "achievement": ""},
+    {"name": "教师04", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "6", "fun": "6", "discipline": "8", "progress": "9", "like": "7", "achievement": ""},
+    {"name": "教师05", "subject": "化学", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师06", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "9", "fun": "10", "discipline": "2", "progress": "9", "like": "11451410086", "achievement": ""},
+    {"name": "教师07", "subject": "道法", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "10", "progress": "7", "like": "-11451410086", "achievement": ""},
+    {"name": "教师08", "subject": "生物", "nickname": "", "position": "", "age": "", "content": "7", "fun": "6", "discipline": "7", "progress": "6", "like": "6", "achievement": ""},
+    {"name": "教师09", "subject": "地理", "nickname": "", "position": "", "age": "", "content": "7", "fun": "5", "discipline": "8", "progress": "7", "like": "5", "achievement": ""},
+    {"name": "教师10", "subject": "体育", "nickname": "", "position": "", "age": "", "content": "略", "fun": "10", "discipline": "-11451410086", "progress": "略", "like": "略", "achievement": ""},
+    {"name": "教师11", "subject": "信息", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "1", "progress": "略", "like": "略", "achievement": ""},
+    {"name": "教师12", "subject": "音乐", "nickname": "", "position": "", "age": "", "content": "3", "fun": "7", "discipline": "3", "progress": "7", "like": "略", "achievement": ""},
+    {"name": "教师13", "subject": "美术", "nickname": "", "position": "", "age": "", "content": "3", "fun": "2", "discipline": "2", "progress": "7", "like": "略", "achievement": ""},
+    {"name": "教师14", "subject": "劳动", "nickname": "", "position": "", "age": "", "content": "略", "fun": "8", "discipline": "4", "progress": "略", "like": "略", "achievement": ""},
+    {"name": "教师15", "subject": "心理", "nickname": "", "position": "", "age": "", "content": "略", "fun": "7", "discipline": "3", "progress": "略", "like": "略", "achievement": ""},
+    {"name": "教师16", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师17", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师18", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师19", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
 ]
 
-
 teacher_passwords = {}
-op_list = ["27014140303"]
+op_list = ["10000000003"]
 ban_list = []
 feedback_list = []
 next_feedback_id = 1
@@ -1034,38 +1029,121 @@ def index():
     </div>
     <script>
         function openImageViewer(src) {
-            const overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
-            overlay.onclick = function() { document.body.removeChild(overlay); };
-            const img = document.createElement('img');
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
+            var img = document.createElement('img');
             img.src = src;
-            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);transition:transform 0.1s ease-out;cursor:zoom-in;transform-origin:center center;';
+            img.draggable = false;
+            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
             img.onclick = function(e) { e.stopPropagation(); };
-            let scale = 1;
+
+            var scale = 1, tx = 0, ty = 0;
+            var startX = 0, startY = 0, startTx = 0, startTy = 0;
+            var dragging = false, moved = false;
+            var pointers = {};
+            var pinchDist = 0, pinchScale = 1;
+
+            function clampPan() {
+                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
+                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
+                if (tx > maxX) { tx = maxX; }
+                if (tx < -maxX) { tx = -maxX; }
+                if (ty > maxY) { ty = maxY; }
+                if (ty < -maxY) { ty = -maxY; }
+            }
+            function apply() {
+                clampPan();
+                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+            }
+            function setScale(v) {
+                scale = Math.max(1, Math.min(v, 5));
+                if (scale === 1) { tx = 0; ty = 0; }
+                apply();
+            }
+
             overlay.addEventListener('wheel', function(e) {
                 e.preventDefault();
-                if (e.deltaY < 0) { scale += 0.1; } else { scale -= 0.1; }
-                scale = Math.max(0.5, Math.min(scale, 5));
-                img.style.transform = `scale(${scale})`;
+                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+            }, { passive: false });
+
+            overlay.addEventListener('pointerdown', function(e) {
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    dragging = true;
+                    moved = false;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startTx = tx;
+                    startTy = ty;
+                    apply();
+                } else if (ids.length === 2) {
+                    dragging = false;
+                    moved = true;
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                    pinchScale = scale;
+                }
             });
-            let initialDistance = 0;
-            let currentScale = 1;
-            overlay.addEventListener('touchstart', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    initialDistance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    currentScale = scale;
+
+            overlay.addEventListener('pointermove', function(e) {
+                if (!pointers[e.pointerId]) { return; }
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 2) {
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
+                } else if (dragging) {
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
+                    tx = startTx + dx;
+                    ty = startTy + dy;
+                    apply();
                 }
-            }, { passive: false });
-            overlay.addEventListener('touchmove', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    const distance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    const factor = distance / initialDistance;
-                    scale = Math.max(0.5, Math.min(currentScale * factor, 5));
-                    img.style.transform = `scale(${scale})`;
+            });
+
+            function release(e) {
+                delete pointers[e.pointerId];
+                var ids = Object.keys(pointers);
+                if (ids.length === 0) {
+                    dragging = false;
+                    apply();
+                } else if (ids.length === 1) {
+                    var p = pointers[ids[0]];
+                    dragging = true;
+                    moved = true;
+                    startX = p.x;
+                    startY = p.y;
+                    startTx = tx;
+                    startTy = ty;
                 }
-            }, { passive: false });
+            }
+            overlay.addEventListener('pointerup', release);
+            overlay.addEventListener('pointercancel', release);
+
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+
+            function close() {
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            overlay.onclick = function(e) {
+                if (e.target === overlay && !moved) { close(); }
+            };
+            window.addEventListener('keydown', function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) {
+                    close();
+                    window.removeEventListener('keydown', onKey);
+                }
+            });
+
             overlay.appendChild(img);
             document.body.appendChild(overlay);
         }
@@ -2064,8 +2142,8 @@ def login_required(f):
 
 @app.route('/lao_6618')
 def lao_6618():
-    public_kaohao = "27014040300"
-    public_name = "折桂叁班公共账号"
+    public_kaohao = "10000000053"
+    public_name = "公共账号"
     session.clear()
     session['login_name'] = public_name
     session['login_kaohao'] = public_kaohao
@@ -2158,38 +2236,121 @@ def mzxw():
     </div>
     <script>
         function openImageViewer(src) {
-            const overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
-            overlay.onclick = function() { document.body.removeChild(overlay); };
-            const img = document.createElement('img');
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
+            var img = document.createElement('img');
             img.src = src;
-            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);transition:transform 0.1s ease-out;cursor:zoom-in;transform-origin:center center;';
+            img.draggable = false;
+            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
             img.onclick = function(e) { e.stopPropagation(); };
-            let scale = 1;
+
+            var scale = 1, tx = 0, ty = 0;
+            var startX = 0, startY = 0, startTx = 0, startTy = 0;
+            var dragging = false, moved = false;
+            var pointers = {};
+            var pinchDist = 0, pinchScale = 1;
+
+            function clampPan() {
+                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
+                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
+                if (tx > maxX) { tx = maxX; }
+                if (tx < -maxX) { tx = -maxX; }
+                if (ty > maxY) { ty = maxY; }
+                if (ty < -maxY) { ty = -maxY; }
+            }
+            function apply() {
+                clampPan();
+                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+            }
+            function setScale(v) {
+                scale = Math.max(1, Math.min(v, 5));
+                if (scale === 1) { tx = 0; ty = 0; }
+                apply();
+            }
+
             overlay.addEventListener('wheel', function(e) {
                 e.preventDefault();
-                if (e.deltaY < 0) { scale += 0.1; } else { scale -= 0.1; }
-                scale = Math.max(0.5, Math.min(scale, 5));
-                img.style.transform = `scale(${scale})`;
+                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+            }, { passive: false });
+
+            overlay.addEventListener('pointerdown', function(e) {
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    dragging = true;
+                    moved = false;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startTx = tx;
+                    startTy = ty;
+                    apply();
+                } else if (ids.length === 2) {
+                    dragging = false;
+                    moved = true;
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                    pinchScale = scale;
+                }
             });
-            let initialDistance = 0;
-            let currentScale = 1;
-            overlay.addEventListener('touchstart', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    initialDistance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    currentScale = scale;
+
+            overlay.addEventListener('pointermove', function(e) {
+                if (!pointers[e.pointerId]) { return; }
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 2) {
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
+                } else if (dragging) {
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
+                    tx = startTx + dx;
+                    ty = startTy + dy;
+                    apply();
                 }
-            }, { passive: false });
-            overlay.addEventListener('touchmove', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    const distance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    const factor = distance / initialDistance;
-                    scale = Math.max(0.5, Math.min(currentScale * factor, 5));
-                    img.style.transform = `scale(${scale})`;
+            });
+
+            function release(e) {
+                delete pointers[e.pointerId];
+                var ids = Object.keys(pointers);
+                if (ids.length === 0) {
+                    dragging = false;
+                    apply();
+                } else if (ids.length === 1) {
+                    var p = pointers[ids[0]];
+                    dragging = true;
+                    moved = true;
+                    startX = p.x;
+                    startY = p.y;
+                    startTx = tx;
+                    startTy = ty;
                 }
-            }, { passive: false });
+            }
+            overlay.addEventListener('pointerup', release);
+            overlay.addEventListener('pointercancel', release);
+
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+
+            function close() {
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            overlay.onclick = function(e) {
+                if (e.target === overlay && !moved) { close(); }
+            };
+            window.addEventListener('keydown', function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) {
+                    close();
+                    window.removeEventListener('keydown', onKey);
+                }
+            });
+
             overlay.appendChild(img);
             document.body.appendChild(overlay);
         }
@@ -2198,329 +2359,496 @@ def mzxw():
 </html>
 ''', bootstrap_css=bootstrap_css)
 
+_FILE_HASH_CACHE = {}
+
 @app.route('/mzxw_download')
 def mzxw_download():
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    exe_path = os.path.join(base_dir, 'static', 'mzxw_app.exe')
-    apk_path = os.path.join(base_dir, 'static', 'mzxw_app.apk')
-    ipa_path = os.path.join(base_dir, 'static', 'mzxw_app.ipa')
+    import hashlib
 
-    def _size(path):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    apk_path = os.path.join(base_dir, 'static', 'mzxw_app.apk')
+    exe_path = os.path.join(base_dir, 'static', 'mzxw_app.exe')
+
+    def _mb(path):
         try:
-            return round(os.path.getsize(path) / (1024 * 1024), 1)
+            return '%.2f' % (os.path.getsize(path) / 1024.0 / 1024.0)
         except OSError:
             return '—'
 
-    try:
-        exe_size = round(os.path.getsize(exe_path) / (1024 * 1024), 1)
-        last_updated = datetime.fromtimestamp(os.path.getmtime(exe_path)).strftime('%Y-%m-%d')
-    except OSError:
-        exe_size = '—'
-        last_updated = '以服务器文件为准'
+    def _sha256(path):
+        """按路径缓存，文件没变就不重复算（exe 有 12 MB）。"""
+        try:
+            st = os.stat(path)
+        except OSError:
+            return ''
+        key = (int(st.st_mtime), st.st_size)
+        cached = _FILE_HASH_CACHE.get(path)
+        if cached and cached[0] == key:
+            return cached[1]
+        digest = ''
+        try:
+            h = hashlib.sha256()
+            with open(path, 'rb') as fp:
+                for chunk in iter(lambda: fp.read(262144), b''):
+                    h.update(chunk)
+            digest = h.hexdigest()
+        except OSError:
+            return ''
+        _FILE_HASH_CACHE[path] = (key, digest)
+        return digest
 
-    apk_size = _size(apk_path)
-    ipa_size = _size(ipa_path)
-    exe_exists = os.path.exists(exe_path)
     apk_exists = os.path.exists(apk_path)
-    ipa_exists = os.path.exists(ipa_path)
+    exe_exists = os.path.exists(exe_path)
+    apk_size = _mb(apk_path)
+    exe_size = _mb(exe_path)
+    apk_sha = _sha256(apk_path) if apk_exists else ''
+    exe_sha = _sha256(exe_path) if exe_exists else ''
+
+    stamps = [os.path.getmtime(p) for p in (apk_path, exe_path) if os.path.exists(p)]
+    last_updated = datetime.fromtimestamp(max(stamps)).strftime('%Y年%m月%d日') if stamps else '—'
 
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>下载客户端 · 每周新闻</title>
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/pwa/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1a3b8c">
     <style>
         :root {
-            --vp-text: #3c3c43;
-            --vp-text-2: #67676c;
-            --vp-brand: #3451b2;
-            --vp-border: #e2e2e3;
-            --vp-bg: #ffffff;
-            --vp-bg-soft: #f6f6f7;
+            --bg: #ffffff;
+            --soft: #f7f7f8;
+            --line: #e3e3e6;
+            --text: #2c2c31;
+            --text2: #6a6a73;
+            --brand: #1a3b8c;
+            --brand-soft: #eef2ff;
+            --btn-bg: #1a3b8c;
+            --btn-ink: #ffffff;
+            --glass: rgba(255, 255, 255, .9);
+            --card: #ffffff;
+            --warn-bg: #fff8e6;
+            --warn-line: #f0c36d;
+            --warn-text: #7a5b00;
         }
-        * { box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #16161a;
+                --soft: #1e1e23;
+                --line: #2f2f36;
+                --text: #e6e6ea;
+                --text2: #9b9ba4;
+                --brand: #8fa3ff;
+                --brand-soft: #1d2340;
+                --btn-bg: #34479f;
+                --btn-ink: #ffffff;
+                --glass: rgba(22, 22, 26, .9);
+                --card: #1b1b20;
+                --warn-bg: #2a2415;
+                --warn-line: #5c4a1c;
+                --warn-text: #e0c171;
+            }
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
             margin: 0;
-            background: var(--vp-bg);
-            color: var(--vp-text);
+            background: var(--bg);
+            color: var(--text);
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             line-height: 1.7;
             -webkit-font-smoothing: antialiased;
         }
-        a { color: var(--vp-brand); text-decoration: none; }
-        a:hover { text-decoration: underline; }
+        a { color: var(--brand); text-decoration: none; }
 
         .topbar {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            height: 64px;
-            padding: 0 24px;
-            background: rgba(255, 255, 255, 0.9);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--vp-border);
+            position: sticky; top: 0; z-index: 20;
+            display: flex; align-items: center; gap: 12px;
+            height: 60px; padding: 0 18px;
+            background: var(--glass);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--line);
         }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-left: 52px;
-            color: #1a3b8c;
-            font-size: 17px;
-            font-weight: 700;
+        .back {
+            width: 36px; height: 36px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; color: var(--brand); border-radius: 10px;
         }
-        .brand img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; }
-        .topnav {
-            margin-left: auto;
-            display: flex;
-            align-items: center;
-            gap: 22px;
-            font-size: 14px;
-        }
-        .topnav a { color: var(--vp-text-2); }
-        .topnav a:hover { color: var(--vp-brand); text-decoration: none; }
-        .topnav a.active { color: var(--vp-brand); font-weight: 600; }
+        .back:hover { background: var(--brand-soft); }
+        .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--brand); font-size: 16px; }
+        .brand img { width: 26px; height: 26px; border-radius: 7px; }
+        .topnav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
+        .topnav a { color: var(--text2); }
+        .topnav a.active { color: var(--brand); font-weight: 600; }
+        .topnav a:hover { color: var(--brand); }
 
-        .back-arrow {
-            position: absolute;
-            top: 12px;
-            left: 14px;
-            z-index: 30;
-            width: 38px;
-            height: 38px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-            color: #1a3b8c;
-            text-decoration: none;
-            border-radius: 8px;
-        }
-        .back-arrow:hover { background: #eef2ff; text-decoration: none; }
+        main { max-width: 880px; margin: 0 auto; padding: 40px 20px 72px; }
 
-        .doc {
-            max-width: 860px;
-            margin: 0 auto;
-            padding: 48px 24px 72px;
+        .hero { display: flex; align-items: center; gap: 20px; margin-bottom: 34px; }
+        .appicon {
+            width: 84px; height: 84px; flex-shrink: 0;
+            border-radius: 20px; border: 1px solid var(--line);
+            box-shadow: 0 8px 22px rgba(26, 59, 140, .14);
         }
-        .version {
-            margin: 0 0 8px;
-            font-size: 14px;
-            color: var(--vp-text-2);
-        }
-        h1 {
-            margin: 0 0 12px;
-            font-size: 32px;
-            line-height: 1.25;
-            color: #1a1a1a;
-        }
-        .lead {
-            margin: 0 0 36px;
-            color: var(--vp-text-2);
-            font-size: 15px;
-        }
-        section {
-            border-top: 1px solid var(--vp-border);
-            padding: 28px 0;
-        }
-        h2 {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin: 0 0 18px;
-            font-size: 26px;
-            line-height: 1.3;
-            color: #1a1a1a;
-        }
-        h2 svg { width: 30px; height: 30px; flex-shrink: 0; }
+        h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.25; letter-spacing: -.3px; }
+        .meta { margin: 0; font-size: 13px; color: var(--text2); }
+        .lead { margin: 16px 0 0; font-size: 15px; color: var(--text2); max-width: 66ch; }
+        .lead b { color: var(--text); font-weight: 600; }
 
-        .dl-row {
-            margin: 10px 0;
-            font-size: 15px;
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px; }
+        .card {
+            display: flex; flex-direction: column;
+            padding: 20px; border: 1px solid var(--line); border-radius: 16px;
+            background: var(--card);
+            transition: border-color .18s ease, transform .18s ease;
         }
-        .dl-label { font-weight: 600; color: var(--vp-text); }
-        .dl-main {
-            display: inline-block;
-            margin-left: 8px;
-            padding: 9px 20px;
-            border-radius: 8px;
-            background: var(--vp-brand);
-            color: #fff;
-            font-weight: 600;
-            transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), background .2s ease;
+        .card:hover { border-color: var(--brand); transform: translateY(-2px); }
+        .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .card-head svg { width: 22px; height: 22px; flex-shrink: 0; }
+        .card-title { font-size: 17px; font-weight: 700; }
+        .tag {
+            margin-left: auto; padding: 1px 8px; border-radius: 999px;
+            font-size: 11px; font-weight: 600; color: var(--brand);
+            background: var(--brand-soft); white-space: nowrap;
         }
-        .dl-main:hover { background: #2a4499; text-decoration: none; }
-        .dl-main:active { transform: scale(.95); }
-        .dl-alt { margin-left: 12px; font-size: 14px; }
-        .note { margin: 8px 0 0; color: var(--vp-text-2); font-size: 14px; }
-        .muted { color: var(--vp-text-2); }
+        .card-sub { margin: 0 0 14px; font-size: 13px; color: var(--text2); }
+        .specs { margin: 0 0 18px; padding: 0; list-style: none; font-size: 13px; }
+        .specs li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+        .specs li:last-child { border-bottom: 0; }
+        .specs span { color: var(--text2); }
+        .specs b { font-weight: 600; }
 
-        .warning {
-            margin: 32px 0 0;
-            padding: 16px 18px;
-            border: 1px solid #f0c36d;
-            background: #fff8e6;
-            border-radius: 10px;
-            color: #7a5b00;
-            font-size: 14px;
-            line-height: 1.8;
+        .btn {
+            display: block; margin-top: auto;
+            padding: 11px 16px; border-radius: 10px; text-align: center;
+            background: var(--btn-bg); color: var(--btn-ink); font-size: 15px; font-weight: 600;
+            transition: transform .16s cubic-bezier(.34,1.56,.64,1), filter .16s ease;
         }
-        .warning strong { color: #b45309; }
+        .btn:hover { filter: brightness(1.1); }
+        .btn:active { transform: scale(.97); }
+        .btn.ghost { background: transparent; color: var(--brand); border: 1.5px solid var(--brand); }
+        .btn.ghost:hover { background: var(--brand-soft); }
+        .btn-note { margin: 10px 0 0; font-size: 12px; color: var(--text2); text-align: center; }
 
-        .last-updated {
-            margin: 24px 0 0;
-            color: var(--vp-text-2);
-            font-size: 13px;
+        .block { margin-top: 42px; padding-top: 30px; border-top: 1px solid var(--line); }
+        h2 { margin: 0 0 10px; font-size: 20px; }
+        .desc { margin: 0 0 22px; font-size: 14px; color: var(--text2); }
+        .desc b { color: var(--text); }
+
+        .steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+        .steps li { position: relative; padding: 0 0 20px 46px; counter-increment: s; }
+        .steps li::before {
+            content: counter(s);
+            position: absolute; left: 0; top: 1px;
+            width: 30px; height: 30px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--brand-soft); color: var(--brand);
+            font-size: 14px; font-weight: 700;
         }
+        .steps li::after {
+            content: ""; position: absolute; left: 15px; top: 36px; bottom: 6px;
+            width: 1px; background: var(--line);
+        }
+        .steps li:last-child { padding-bottom: 0; }
+        .steps li:last-child::after { display: none; }
+        .steps b { display: block; font-size: 15px; }
+        .steps p { margin: 2px 0 0; font-size: 13.5px; color: var(--text2); }
+        .steps code {
+            padding: 1px 6px; border-radius: 5px; background: var(--soft);
+            border: 1px solid var(--line); font-size: 12.5px;
+            font-family: ui-monospace, Consolas, monospace;
+        }
+
+        .tip {
+            margin-top: 6px; padding: 14px 16px; border-radius: 12px;
+            background: var(--soft); border: 1px solid var(--line);
+            font-size: 13.5px; color: var(--text2);
+        }
+        .tip b { color: var(--text); }
+
+        .checks { margin: 0; padding: 0; list-style: none; }
+        .checks li {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 12px 14px; margin-bottom: 10px;
+            border: 1px solid var(--line); border-radius: 12px; background: var(--soft);
+        }
+        .checks .name { font-size: 13.5px; font-weight: 600; min-width: 108px; }
+        .checks .size { font-size: 12.5px; color: var(--text2); }
+        .checks code {
+            flex: 1 1 100%; word-break: break-all;
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 11.5px; color: var(--text2); line-height: 1.6;
+        }
+        .copy {
+            margin-left: auto; padding: 5px 12px; border-radius: 8px; cursor: pointer;
+            border: 1px solid var(--line); background: var(--bg); color: var(--text2);
+            font-size: 12px; font-family: inherit;
+        }
+        .copy:hover { color: var(--brand); border-color: var(--brand); }
+        .copy.ok { color: #1a7f43; border-color: #1a7f43; }
+
+        details {
+            border: 1px solid var(--line); border-radius: 12px;
+            padding: 12px 16px; margin-bottom: 10px; background: var(--card);
+        }
+        details[open] { background: var(--soft); }
+        summary { cursor: pointer; font-size: 14.5px; font-weight: 600; list-style: none; }
+        summary::-webkit-details-marker { display: none; }
+        summary::after { content: "＋"; float: right; color: var(--text2); font-weight: 400; }
+        details[open] summary::after { content: "－"; }
+        details p { margin: 10px 0 0; font-size: 13.5px; color: var(--text2); }
+
+        .notice {
+            margin-top: 40px; padding: 16px 18px; border-radius: 12px;
+            border: 1px solid var(--warn-line); background: var(--warn-bg);
+            color: var(--warn-text); font-size: 13.5px; line-height: 1.85;
+        }
+        .updated { margin: 24px 0 0; font-size: 12.5px; color: var(--text2); text-align: center; }
+
         .footer {
-            border-top: 1px solid var(--vp-border);
-            padding: 22px 20px;
-            text-align: center;
-            color: var(--vp-text-2);
-            font-size: 13px;
+            border-top: 1px solid var(--line);
+            padding: 20px; text-align: center;
+            font-size: 12.5px; color: var(--text2);
         }
-        .footer a { color: var(--vp-text-2); }
+        .footer a { color: var(--text2); }
 
-        @media (max-width: 640px) {
-            .topbar {
-                height: auto;
-                padding: 10px 14px;
-                flex-wrap: wrap;
-                gap: 8px;
-            }
-            .brand { margin-left: 36px; font-size: 15px; }
-            .topnav {
-                width: 100%;
-                justify-content: flex-end;
-                gap: 14px;
-                font-size: 13px;
-            }
-            .back-arrow { top: 8px; left: 8px; width: 34px; height: 34px; font-size: 22px; }
-            .doc { padding: 32px 18px 56px; }
-            h1 { font-size: 26px; }
-            h2 { font-size: 22px; }
-            h2 svg { width: 26px; height: 26px; }
-            .dl-main { display: block; margin: 10px 0 4px; text-align: center; }
-            .dl-alt { display: block; margin: 4px 0; }
+        @media (max-width: 720px) {
+            .grid { grid-template-columns: 1fr; }
+            main { padding: 28px 16px 56px; }
+            h1 { font-size: 24px; }
+            .hero { gap: 14px; }
+            .appicon { width: 64px; height: 64px; border-radius: 16px; }
+            .topnav { gap: 12px; font-size: 13px; }
+            .topbar { padding: 0 12px; gap: 6px; }
         }
     </style>
 </head>
 <body>
-    <a href="javascript:history.back()" class="back-arrow" aria-label="返回上一页">←</a>
-
     <header class="topbar">
-        <a class="brand" href="javascript:void(0)" onclick="if (history.length > 1) { history.back(); } else { location.href='/'; }">
-            <img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">
-            每周新闻
-        </a>
+        <a class="back" href="javascript:void(0)"
+           onclick="if (history.length > 1) { history.back(); } else { location.href='/home'; }"
+           aria-label="返回">←</a>
+        <span class="brand"><img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">每周新闻</span>
         <nav class="topnav">
-            <a href="javascript:void(0)" onclick="if (history.length > 1) { history.back(); } else { location.href='/home'; }">首页</a>
+            <a href="/home">首页</a>
             <a href="/mzxw">观看须知</a>
-            <a class="active" href="/mzxw_download">客户端下载</a>
+            <a class="active" href="/mzxw_download">客户端</a>
         </nav>
     </header>
 
-    <main class="doc">
-        <p class="version">每周新闻 · 最新版本</p>
-        <h1>下载每周新闻客户端</h1>
-        <p class="lead">电脑端含有 Windows 10/11；手机端含有 安卓竖屏版、苹果横屏版本，用于查看《每周新闻》和访问相关资源。</p>
-
-        <section>
-            <h2>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="2" y="2" width="9" height="9" fill="#0078d4"></rect>
-                    <rect x="13" y="2" width="9" height="9" fill="#0078d4"></rect>
-                    <rect x="2" y="13" width="9" height="9" fill="#0078d4"></rect>
-                    <rect x="13" y="13" width="9" height="9" fill="#0078d4"></rect>
-                </svg>
-                Windows
-            </h2>
-            {% if exe_exists %}
-            <p class="dl-row">
-                <span class="dl-label">最流行：</span>
-                <a class="dl-main" href="/static/mzxw_app.exe" download>Windows x64 下载</a>
-                <a class="dl-alt" href="/static/mzxw_app.exe" download>备用链接</a>
-            </p>
-            <p class="note">适用系统：Windows 10 / 11（x64） · 文件大小：{{ exe_size }} MB</p>
-            {% else %}
-            <p class="dl-row"><span class="muted">Windows 客户端暂未上传，请稍后再来。</span></p>
-            {% endif %}
-            <p class="dl-row">
-                <span class="dl-label">很少用：</span>
-                <span class="muted">ARM64 版本暂未提供</span>
-            </p>
+    <main>
+        <section class="hero">
+            <img class="appicon" src="/static/pwa/apple-touch-icon.png" alt="每周新闻"
+                 onerror="this.src='/static/mzxw_2.png'">
+            <div>
+                <h1>下载每周新闻客户端</h1>
+                <p class="meta">版本 1.0.1 · 更新于 {{ last_updated }}</p>
+            </div>
         </section>
 
-        <section>
-            <h2>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="5" y="1" width="14" height="22" rx="3" fill="none" stroke="#3ddc84" stroke-width="1.6"></rect>
-                    <circle cx="12" cy="18" r="1.2" fill="#3ddc84"></circle>
-                    <rect x="8" y="4" width="8" height="10" rx="1" fill="#3ddc84" opacity="0.35"></rect>
-                </svg>
-                安卓（竖屏）
-            </h2>
-            {% if apk_exists %}
-            <p class="dl-row">
-                <span class="dl-label">Android：</span>
-                <a class="dl-main" href="/static/mzxw_app.apk" download>Android 下载</a>
-                <a class="dl-alt" href="/static/mzxw_app.apk" download>备用链接</a>
-            </p>
-            <p class="note">适用系统：Android 8.0 及以上 · 文件大小：{{ apk_size }} MB · 仅支持竖屏</p>
-            {% else %}
-            <p class="dl-row"><span class="muted">Android 客户端暂未上传，请稍后再来。</span></p>
-            {% endif %}
+        <p class="lead">
+            Windows 与安卓可安装独立客户端；<b>iPhone / iPad 无需下载</b>，用 Safari 添加到主屏幕即可，
+            同样是全屏独立图标。三种方式都能查看《每周新闻》并访问站内资源。
+        </p>
+
+        <section class="grid">
+            <div class="card">
+                <div class="card-head">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="2" width="9" height="9" fill="#0078d4"></rect>
+                        <rect x="13" y="2" width="9" height="9" fill="#0078d4"></rect>
+                        <rect x="2" y="13" width="9" height="9" fill="#0078d4"></rect>
+                        <rect x="13" y="13" width="9" height="9" fill="#0078d4"></rect>
+                    </svg>
+                    <span class="card-title">Windows</span>
+                </div>
+                <p class="card-sub">独立窗口，不需要装浏览器</p>
+                <ul class="specs">
+                    <li><span>适用系统</span><b>Windows 10 / 11（x64）</b></li>
+                    <li><span>文件大小</span><b>{% if exe_exists %}{{ exe_size }} MB{% else %}—{% endif %}</b></li>
+                    <li><span>文件格式</span><b>EXE</b></li>
+                </ul>
+                {% if exe_exists %}
+                <a class="btn" href="/static/mzxw_app.exe" download>下载 Windows 版</a>
+                {% else %}
+                <a class="btn ghost" href="javascript:void(0)">暂未上传</a>
+                {% endif %}
+                <p class="btn-note">ARM64 版本暂未提供</p>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="5" y="1" width="14" height="22" rx="3" fill="none" stroke="#3ddc84" stroke-width="1.6"></rect>
+                        <circle cx="12" cy="18" r="1.2" fill="#3ddc84"></circle>
+                        <rect x="8" y="4" width="8" height="10" rx="1" fill="#3ddc84" opacity="0.35"></rect>
+                    </svg>
+                    <span class="card-title">安卓</span>
+                    <span class="tag">最新</span>
+                </div>
+                <p class="card-sub">打开即进首页，支持下拉刷新</p>
+                <ul class="specs">
+                    <li><span>适用系统</span><b>Android 5.0 及以上</b></li>
+                    <li><span>文件大小</span><b>{% if apk_exists %}{{ apk_size }} MB{% else %}—{% endif %}</b></li>
+                    <li><span>文件格式</span><b>APK</b></li>
+                </ul>
+                {% if apk_exists %}
+                <a class="btn" href="/static/mzxw_app.apk" download>下载安卓版</a>
+                {% else %}
+                <a class="btn ghost" href="javascript:void(0)">暂未上传</a>
+                {% endif %}
+                <p class="btn-note">装过旧版？先卸载再安装</p>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="5" width="20" height="14" rx="2" fill="none" stroke="#888" stroke-width="1.6"></rect>
+                        <rect x="4" y="7" width="16" height="10" rx="1" fill="#888" opacity="0.22"></rect>
+                    </svg>
+                    <span class="card-title">iPhone / iPad</span>
+                    <span class="tag">免下载</span>
+                </div>
+                <p class="card-sub">添加到主屏幕，全屏使用</p>
+                <ul class="specs">
+                    <li><span>需要浏览器</span><b>Safari</b></li>
+                    <li><span>系统要求</span><b>iOS 12 及以上</b></li>
+                    <li><span>占用空间</span><b>不额外占用</b></li>
+                </ul>
+                <a class="btn ghost" href="#ios">看添加步骤</a>
+                <p class="btn-note">不用下载安装包</p>
+            </div>
         </section>
 
-        <section>
-            <h2>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="2" y="5" width="20" height="14" rx="2" fill="none" stroke="#555" stroke-width="1.6"></rect>
-                    <rect x="4" y="7" width="16" height="10" rx="1" fill="#555" opacity="0.25"></rect>
-                </svg>
-                苹果（横屏）
-            </h2>
-            {% if ipa_exists %}
-            <p class="dl-row">
-                <span class="dl-label">iPad / iPhone：</span>
-                <a class="dl-main" href="/static/mzxw_app.ipa" download>iOS 下载</a>
-                <a class="dl-alt" href="/static/mzxw_app.ipa" download>备用链接</a>
+        <section class="block" id="ios">
+            <h2>iPhone / iPad 怎么装</h2>
+            <p class="desc">
+                苹果不允许安装非 App Store 的安装包，所以本站不提供 iOS 安装文件。
+                用 Safari 添加到主屏幕后，桌面上会有<b>独立图标</b>，打开是<b>全屏、没有地址栏</b>，
+                用起来和 App 一样，也不用占额外空间。
             </p>
-            <p class="note">适用系统：iOS 15.0 及以上 · 文件大小：{{ ipa_size }} MB · 仅支持横屏</p>
-            {% else %}
-            <p class="dl-row">
-                <span class="dl-label">iPad / iPhone：</span>
-                <span class="muted">横屏使用，暂未提供独立客户端</span>
-            </p>
-            {% endif %}
-            <p class="note">也可直接在浏览器中横屏访问本站使用，无需安装。</p>
-        </section>  
+            <ol class="steps">
+                <li>
+                    <b>用 Safari 打开本站</b>
+                    <p>桌面上的蓝色指南针图标就是 Safari。地址栏在屏幕底部、左边有 <code>大小</code> 或 <code>aA</code> 字样，才是 Safari；
+                       微信内置浏览器和 Chrome 不行。</p>
+                </li>
+                <li>
+                    <b>点底部的分享按钮</b>
+                    <p>地址栏中间那个方框加向上箭头的图标，点开后往下滑。</p>
+                </li>
+                <li>
+                    <b>选择「添加到主屏幕」</b>
+                    <p>在弹出的菜单里找到这一项（可能需要往下滑），名称保持「每周新闻」，点右上角「添加」。</p>
+                </li>
+            </ol>
+            <div class="tip">
+                <b>第一次打开需要重新登录一次。</b>
+                iOS 会把主屏幕应用的登录状态和 Safari 分开保存，登录一次之后就一直记住。
+                换手机或清除数据后才需要再登。
+            </div>
+        </section>
 
-        <div class="warning">
-            <strong>注意：</strong>Windows 客户端仅支持 Windows 系统；Android 客户端仅支持 Android 系统，否则无法工作。
-            我方保证在未遭黑客等个人或组织用技术手段更改文件内容的情况下，lao6618.cn 网站内所有文件无网络病毒。
-            但切勿关闭安全应用（如智能应用控制 SAC、电脑防火墙、火绒）等，若您关闭电脑或手机安全应用等出现电脑安全问题，我方概不负责。
+        <section class="block">
+            <h2>安装时会碰到什么</h2>
+            <details>
+                <summary>提示「未知来源」或「未经安全检测」，要不要继续？</summary>
+                <p>要继续。这是安卓对<b>所有非应用商店渠道</b>安装包的统一拦截，不是文件有问题。按提示打开「允许来自此来源」后继续安装即可。</p>
+            </details>
+            <details>
+                <summary>提示「应用未安装」，或者装上去变成两个图标？</summary>
+                <p>说明手机里还留着以前的旧版本。旧版和新版签名不同，系统不允许直接覆盖。到「设置 → 应用管理」里把旧的「每周新闻」卸载掉，再装这一版；之后就都能直接覆盖升级了。</p>
+            </details>
+            <details>
+                <summary>iPhone 为什么没有安装包下载？</summary>
+                <p>苹果规定 App 必须经过 App Store 审核签名才能安装，开发者账号每年 99 美元。这个班级站点没必要花这笔钱，所以改用「添加到主屏幕」，效果基本一样。</p>
+            </details>
+            <details>
+                <summary>打开后一直白屏或提示网络错误？</summary>
+                <p>先确认手机能正常上网。仍不行就在应用内下拉刷新，或退出重进；网页版可以换个浏览器试试，判断是网络问题还是应用问题。</p>
+            </details>
+        </section>
+
+        <section class="block">
+            <h2>核对文件</h2>
+            <p class="desc">下载后可以对照大小和 SHA-256 值，确认文件和本站提供的一致，没有被中途替换。</p>
+            <ul class="checks">
+                {% if apk_exists %}
+                <li>
+                    <span class="name">mzxw_app.apk</span>
+                    <span class="size">{{ apk_size }} MB</span>
+                    <button class="copy" data-copy="sha-apk" type="button">复制校验值</button>
+                    <code id="sha-apk">{{ apk_sha }}</code>
+                </li>
+                {% endif %}
+                {% if exe_exists %}
+                <li>
+                    <span class="name">mzxw_app.exe</span>
+                    <span class="size">{{ exe_size }} MB</span>
+                    <button class="copy" data-copy="sha-exe" type="button">复制校验值</button>
+                    <code id="sha-exe">{{ exe_sha }}</code>
+                </li>
+                {% endif %}
+            </ul>
+        </section>
+
+        <div class="notice">
+            <b>说明：</b>本站所有安装包均由我方自行编译打包，未经任何第三方修改。在文件未被他人篡改的前提下，
+            本站文件不含病毒。请勿关闭手机或电脑的安全防护（如智能应用控制 SAC、防火墙、火绒），
+            若因关闭防护导致安全问题，我方不承担责任。Windows 客户端仅适用于 Windows 系统，安卓客户端仅适用于安卓系统。
         </div>
-<p class="last-updated">最后更新：{% if last_updated == '以服务器文件为准' %}2026年11月23日{% else %}{{ last_updated }}{% endif %}</p>
+
+        <p class="updated">最后更新：{{ last_updated }}</p>
     </main>
 
     <footer class="footer">
-        粤ICP备2026111647号 &nbsp;|&nbsp;
+        粤ICP备00000000号 &nbsp;|&nbsp;
         <a href="http://beian.miit.gov.cn" target="_blank" rel="noopener">http://beian.miit.gov.cn</a>
     </footer>
+
+    <script>
+        (function () {
+            function fallbackCopy(text, done) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); done(); } catch (e) {}
+                document.body.removeChild(ta);
+            }
+            var list = document.querySelectorAll('.copy');
+            Array.prototype.forEach.call(list, function (btn) {
+                btn.addEventListener('click', function () {
+                    var el = document.getElementById(btn.getAttribute('data-copy'));
+                    if (!el) { return; }
+                    var text = (el.textContent || '').trim();
+                    var done = function () {
+                        btn.textContent = '已复制';
+                        btn.classList.add('ok');
+                        setTimeout(function () {
+                            btn.textContent = '复制校验值';
+                            btn.classList.remove('ok');
+                        }, 1600);
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+                    } else {
+                        fallbackCopy(text, done);
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>
-''', exe_size=exe_size, apk_size=apk_size, ipa_size=ipa_size,
-     exe_exists=exe_exists, apk_exists=apk_exists, ipa_exists=ipa_exists,
-     last_updated=last_updated)
+''', last_updated=last_updated, apk_size=apk_size, exe_size=exe_size,
+     apk_sha=apk_sha, exe_sha=exe_sha,
+     apk_exists=apk_exists, exe_exists=exe_exists)
 
 
 def public_account_captcha_required(f):
@@ -2540,7 +2868,7 @@ def card():
         if user['kaohao'] in hidden_users:
             continue
         if privacy_settings.get(user['kaohao'], False):
-            if user['kaohao'] == login_kaohao or login_kaohao == "27014140303":
+            if user['kaohao'] == login_kaohao or login_kaohao == "10000000003":
                 filtered_user_data.append(user)
             else:
                 continue
@@ -3233,38 +3561,121 @@ def news_formal():
     </div>
     <script>
         function openImageViewer(src) {
-            const overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
-            overlay.onclick = function() { document.body.removeChild(overlay); };
-            const img = document.createElement('img');
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
+            var img = document.createElement('img');
             img.src = src;
-            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);transition:transform 0.1s ease-out;cursor:zoom-in;transform-origin:center center;';
+            img.draggable = false;
+            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
             img.onclick = function(e) { e.stopPropagation(); };
-            let scale = 1;
+
+            var scale = 1, tx = 0, ty = 0;
+            var startX = 0, startY = 0, startTx = 0, startTy = 0;
+            var dragging = false, moved = false;
+            var pointers = {};
+            var pinchDist = 0, pinchScale = 1;
+
+            function clampPan() {
+                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
+                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
+                if (tx > maxX) { tx = maxX; }
+                if (tx < -maxX) { tx = -maxX; }
+                if (ty > maxY) { ty = maxY; }
+                if (ty < -maxY) { ty = -maxY; }
+            }
+            function apply() {
+                clampPan();
+                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+            }
+            function setScale(v) {
+                scale = Math.max(1, Math.min(v, 5));
+                if (scale === 1) { tx = 0; ty = 0; }
+                apply();
+            }
+
             overlay.addEventListener('wheel', function(e) {
                 e.preventDefault();
-                if (e.deltaY < 0) { scale += 0.1; } else { scale -= 0.1; }
-                scale = Math.max(0.5, Math.min(scale, 5));
-                img.style.transform = `scale(${scale})`;
+                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+            }, { passive: false });
+
+            overlay.addEventListener('pointerdown', function(e) {
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    dragging = true;
+                    moved = false;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startTx = tx;
+                    startTy = ty;
+                    apply();
+                } else if (ids.length === 2) {
+                    dragging = false;
+                    moved = true;
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                    pinchScale = scale;
+                }
             });
-            let initialDistance = 0;
-            let currentScale = 1;
-            overlay.addEventListener('touchstart', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    initialDistance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    currentScale = scale;
+
+            overlay.addEventListener('pointermove', function(e) {
+                if (!pointers[e.pointerId]) { return; }
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 2) {
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
+                } else if (dragging) {
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
+                    tx = startTx + dx;
+                    ty = startTy + dy;
+                    apply();
                 }
-            }, { passive: false });
-            overlay.addEventListener('touchmove', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    const distance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    const factor = distance / initialDistance;
-                    scale = Math.max(0.5, Math.min(currentScale * factor, 5));
-                    img.style.transform = `scale(${scale})`;
+            });
+
+            function release(e) {
+                delete pointers[e.pointerId];
+                var ids = Object.keys(pointers);
+                if (ids.length === 0) {
+                    dragging = false;
+                    apply();
+                } else if (ids.length === 1) {
+                    var p = pointers[ids[0]];
+                    dragging = true;
+                    moved = true;
+                    startX = p.x;
+                    startY = p.y;
+                    startTx = tx;
+                    startTy = ty;
                 }
-            }, { passive: false });
+            }
+            overlay.addEventListener('pointerup', release);
+            overlay.addEventListener('pointercancel', release);
+
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+
+            function close() {
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            overlay.onclick = function(e) {
+                if (e.target === overlay && !moved) { close(); }
+            };
+            window.addEventListener('keydown', function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) {
+                    close();
+                    window.removeEventListener('keydown', onKey);
+                }
+            });
+
             overlay.appendChild(img);
             document.body.appendChild(overlay);
         }
@@ -3538,38 +3949,121 @@ def news_rule():
     </div>
     <script>
         function openImageViewer(src) {
-            const overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
-            overlay.onclick = function() { document.body.removeChild(overlay); };
-            const img = document.createElement('img');
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
+            var img = document.createElement('img');
             img.src = src;
-            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);transition:transform 0.1s ease-out;cursor:zoom-in;transform-origin:center center;';
+            img.draggable = false;
+            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
             img.onclick = function(e) { e.stopPropagation(); };
-            let scale = 1;
+
+            var scale = 1, tx = 0, ty = 0;
+            var startX = 0, startY = 0, startTx = 0, startTy = 0;
+            var dragging = false, moved = false;
+            var pointers = {};
+            var pinchDist = 0, pinchScale = 1;
+
+            function clampPan() {
+                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
+                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
+                if (tx > maxX) { tx = maxX; }
+                if (tx < -maxX) { tx = -maxX; }
+                if (ty > maxY) { ty = maxY; }
+                if (ty < -maxY) { ty = -maxY; }
+            }
+            function apply() {
+                clampPan();
+                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+            }
+            function setScale(v) {
+                scale = Math.max(1, Math.min(v, 5));
+                if (scale === 1) { tx = 0; ty = 0; }
+                apply();
+            }
+
             overlay.addEventListener('wheel', function(e) {
                 e.preventDefault();
-                if (e.deltaY < 0) { scale += 0.1; } else { scale -= 0.1; }
-                scale = Math.max(0.5, Math.min(scale, 5));
-                img.style.transform = `scale(${scale})`;
+                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+            }, { passive: false });
+
+            overlay.addEventListener('pointerdown', function(e) {
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    dragging = true;
+                    moved = false;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startTx = tx;
+                    startTy = ty;
+                    apply();
+                } else if (ids.length === 2) {
+                    dragging = false;
+                    moved = true;
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                    pinchScale = scale;
+                }
             });
-            let initialDistance = 0;
-            let currentScale = 1;
-            overlay.addEventListener('touchstart', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    initialDistance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    currentScale = scale;
+
+            overlay.addEventListener('pointermove', function(e) {
+                if (!pointers[e.pointerId]) { return; }
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 2) {
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
+                } else if (dragging) {
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
+                    tx = startTx + dx;
+                    ty = startTy + dy;
+                    apply();
                 }
-            }, { passive: false });
-            overlay.addEventListener('touchmove', function(e) {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    const distance = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-                    const factor = distance / initialDistance;
-                    scale = Math.max(0.5, Math.min(currentScale * factor, 5));
-                    img.style.transform = `scale(${scale})`;
+            });
+
+            function release(e) {
+                delete pointers[e.pointerId];
+                var ids = Object.keys(pointers);
+                if (ids.length === 0) {
+                    dragging = false;
+                    apply();
+                } else if (ids.length === 1) {
+                    var p = pointers[ids[0]];
+                    dragging = true;
+                    moved = true;
+                    startX = p.x;
+                    startY = p.y;
+                    startTx = tx;
+                    startTy = ty;
                 }
-            }, { passive: false });
+            }
+            overlay.addEventListener('pointerup', release);
+            overlay.addEventListener('pointercancel', release);
+
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+
+            function close() {
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            overlay.onclick = function(e) {
+                if (e.target === overlay && !moved) { close(); }
+            };
+            window.addEventListener('keydown', function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) {
+                    close();
+                    window.removeEventListener('keydown', onKey);
+                }
+            });
+
             overlay.appendChild(img);
             document.body.appendChild(overlay);
         }
@@ -3806,12 +4300,13 @@ def xian():
     <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="title">闲得慌</div>
     <div class="warning-text">⚠️ 以下跳转网站均不是《周闻》网站，请注意网络安全！</div>
+    <button class="xian-btn gov" onclick="window.open('https://github.com/', '_blank')">查看网页源代码（隐私保护板）</button>
     <button class="xian-btn gov" onclick="window.open('https://www.gov.cn/zhengce/', '_blank')">中国政府网</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
-        <button class="xian-btn bilibili" onclick="window.open('https://space.bilibili.com/23947287?spm_id_from=333.337.0.0', '_blank')">bilibili小约翰可汗</button>
-        <button class="xian-btn bj" onclick="window.open('lao6618.cn', '_blank')">班级管理</button>
-        <button class="xian-btn yy" onclick="window.open('lao6618.cn', '_blank')">英语打卡</button>
-        <button class="xian-btn wysz" onclick="window.open('lao6618.cn', '_blank')">网页十中，啊不，时钟</button>
+    <button class="xian-btn bilibili" onclick="window.open('https://www.bilibili.com/', '_blank')">bilibili小约翰可汗</button>
+    <button class="xian-btn bj" onclick="window.open('https://example.com/', '_blank')">班级管理</button>
+    <button class="xian-btn yy" onclick="window.open('https://example.com/', '_blank')">英语打卡</button>
+    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页时钟</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
@@ -5612,7 +6107,7 @@ def do_register():
                 <div class="modal-body text-center">
                     <p>已注册</p>
                     <p class="countdown" id="countdown">3</p>
-                    <p>年后登录</p>
+                    <p>秒后登录</p>
                 </div>
                 <div class="modal-footer">
                     <button class="btn" onclick="location.href='{{ url_for('login_page') }}'">立即登录</button>
@@ -5773,17 +6268,123 @@ def txzp():
             }
         }
         function viewPhoto(img) {
+            var src = img.src;
             var overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:20px;box-sizing:border-box;';
-            var big = document.createElement('img');
-            big.src = img.src;
-            big.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,0.5);';
-            overlay.appendChild(big);
-            overlay.onclick = function () {
-                if (overlay.parentNode) {
-                    overlay.parentNode.removeChild(overlay);
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
+            var img = document.createElement('img');
+            img.src = src;
+            img.draggable = false;
+            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
+            img.onclick = function(e) { e.stopPropagation(); };
+
+            var scale = 1, tx = 0, ty = 0;
+            var startX = 0, startY = 0, startTx = 0, startTy = 0;
+            var dragging = false, moved = false;
+            var pointers = {};
+            var pinchDist = 0, pinchScale = 1;
+
+            function clampPan() {
+                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
+                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
+                if (tx > maxX) { tx = maxX; }
+                if (tx < -maxX) { tx = -maxX; }
+                if (ty > maxY) { ty = maxY; }
+                if (ty < -maxY) { ty = -maxY; }
+            }
+            function apply() {
+                clampPan();
+                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+            }
+            function setScale(v) {
+                scale = Math.max(1, Math.min(v, 5));
+                if (scale === 1) { tx = 0; ty = 0; }
+                apply();
+            }
+
+            overlay.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+            }, { passive: false });
+
+            overlay.addEventListener('pointerdown', function(e) {
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    dragging = true;
+                    moved = false;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startTx = tx;
+                    startTy = ty;
+                    apply();
+                } else if (ids.length === 2) {
+                    dragging = false;
+                    moved = true;
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                    pinchScale = scale;
                 }
+            });
+
+            overlay.addEventListener('pointermove', function(e) {
+                if (!pointers[e.pointerId]) { return; }
+                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+                var ids = Object.keys(pointers);
+                if (ids.length === 2) {
+                    var a = pointers[ids[0]], b = pointers[ids[1]];
+                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
+                } else if (dragging) {
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
+                    tx = startTx + dx;
+                    ty = startTy + dy;
+                    apply();
+                }
+            });
+
+            function release(e) {
+                delete pointers[e.pointerId];
+                var ids = Object.keys(pointers);
+                if (ids.length === 0) {
+                    dragging = false;
+                    apply();
+                } else if (ids.length === 1) {
+                    var p = pointers[ids[0]];
+                    dragging = true;
+                    moved = true;
+                    startX = p.x;
+                    startY = p.y;
+                    startTx = tx;
+                    startTy = ty;
+                }
+            }
+            overlay.addEventListener('pointerup', release);
+            overlay.addEventListener('pointercancel', release);
+
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+
+            function close() {
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            overlay.onclick = function(e) {
+                if (e.target === overlay && !moved) { close(); }
             };
+            window.addEventListener('keydown', function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) {
+                    close();
+                    window.removeEventListener('keydown', onKey);
+                }
+            });
+
+            overlay.appendChild(img);
             document.body.appendChild(overlay);
         }
     </script>
@@ -5800,7 +6401,7 @@ def home():
     is_public = session.get('public_account', False)
     show_admin = login_kaohao in op_list
     if is_public:
-        welcome_msg = "您登录的是折桂叁班公共账号hhhhhhhhhhhhhhhhh,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~!!!!!!!!!!!!!@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@###################################$$$$$$$$$$$$$$$$$$$$$$%^^^^^^^^^^^^^^^^^^^^^^"
+        welcome_msg = "您登录的是公共账号"
     else:
         welcome_msg = f"欢迎你，{login_name}！"
     dark_mode = get_user_dark_mode(login_kaohao)
@@ -5997,13 +6598,13 @@ def home():
         <button class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
     </div>
     <div class="footer-custom">
-        粤ICP备1008696110号 &nbsp;|&nbsp; <a href="http://lao6618.cn" target="_blank">http://lao6618.cn</a>
+        粤ICP备00000000号 &nbsp;|&nbsp; <a href="http://beian.miit.gov.cn" target="_blank">http://beian.miit.gov.cn</a>
     </div>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css)
 
-# ====================== 管理模块 ======================
+# ====================== 管理员模块 ======================
 @app.route('/admin')
 @check_admin_access
 @login_required
@@ -6012,7 +6613,7 @@ def admin():
     if kaohao not in op_list:
         # 无权限只做拒绝访问，不再把账号加入封禁列表
         return redirect(url_for('home'))
-    is_dong = kaohao == "27014140303"
+    is_dong = kaohao == "10000000003"
     dark_mode = get_user_dark_mode(kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -6131,7 +6732,7 @@ def admin():
 @login_required
 def admin_ip():
     kaohao = session.get('login_kaohao', '')
-    if kaohao != "27014140303":
+    if kaohao != "10000000003":
         # 仅超级管理员可访问；无权限不封禁，直接回管理页
         return redirect(url_for('admin'))
     load_ip_ban_list()
@@ -6319,7 +6920,7 @@ def admin_ip():
 @login_required
 def admin_unban_ip(ip):
     kaohao = session.get('login_kaohao', '')
-    if kaohao != "27014140303":
+    if kaohao != "10000000003":
         return redirect(url_for('admin'))
     unban_ip(ip)
     return redirect(url_for('admin_ip'))
@@ -6328,7 +6929,7 @@ def admin_unban_ip(ip):
 @login_required
 def admin_add_ip():
     kaohao = session.get('login_kaohao', '')
-    if kaohao != "27014140303":
+    if kaohao != "10000000003":
         return redirect(url_for('admin'))
     ip_text = request.form.get('ip_addresses', '').strip()
     if ip_text:
@@ -6457,7 +7058,7 @@ def noalladmin():
 @login_required
 def admin_op():
     kaohao = session.get('login_kaohao', '')
-    if kaohao != "27014140303":
+    if kaohao != "10000000003":
         # 仅超级管理员可访问；无权限不封禁，直接回管理页
         return redirect(url_for('admin'))
     op_html = ""
@@ -6673,7 +7274,7 @@ def admin_op():
 @app.route('/do_give_op', methods=['POST'])
 @login_required
 def do_give_op():
-    if session.get('login_kaohao') != "27014140303":
+    if session.get('login_kaohao') != "10000000003":
         return redirect(url_for('home'))
     selected = request.form.getlist('acc_id')
     for num in selected:
@@ -6690,7 +7291,7 @@ def do_give_op():
 @app.route('/do_revoke_op', methods=['POST'])
 @login_required
 def do_revoke_op():
-    if session.get('login_kaohao') != "27014140303":
+    if session.get('login_kaohao') != "10000000003":
         return redirect(url_for('home'))
     selected = request.form.getlist('acc_id')
     for num in selected:
@@ -7210,7 +7811,7 @@ def admin_password():
     <div class="container-fluid">
         <div class="row">
             <div class="col-md-9 main-box">
-                <h2 class="page-title">管理员重置user密码</h2>
+                <h2 class="page-title">管理员重置用户密码</h2>
                 <form id="operateForm" method="post" action="{{ url_for('do_reset_pwd') }}">
                     <div class="check-group">
                         {% for i in range(1, (user_data|length) + 1) %}
@@ -7355,12 +7956,12 @@ def get_all_user_passwords():
         return jsonify({'success': False, 'message': '无权限'})
     students = []
     for idx, user in enumerate(user_data, 1):
-        if kaohao != "27014140303":
+        if kaohao != "10000000003":
             if user['kaohao'] in op_list and user['kaohao'] != kaohao:
                 continue
         password = user.get('password', '')
         if password == '':
-            password = '（未设置密码o~~o）'
+            password = '（未设置密码）'
         students.append({
             'id': idx,
             'name': user['name'],
@@ -7391,7 +7992,7 @@ def get_user_password():
     if idx >= len(user_data):
         return jsonify({'success': False, 'message': '用户不存在'})
     user = user_data[idx]
-    if kaohao != "27014140303":
+    if kaohao != "10000000003":
         if user['kaohao'] in op_list and user['kaohao'] != kaohao:
             return jsonify({'success': False, 'message': '无权限查看其他管理员的密码'})
     password = user.get('password', '')
@@ -7612,7 +8213,7 @@ def do_reset_pwd():
                     <button type="button" class="btn-close" onclick="location.href='{{ url_for('admin_password') }}'"></button>
                 </div>
                 <div class="modal-body">
-                    <p>密码change成功！</p>
+                    <p>密码重置成功！</p>
                 </div>
                 <div class="modal-footer">
                     <button class="btn" onclick="location.href='{{ url_for('admin_password') }}'">确定</button>
@@ -7628,7 +8229,7 @@ def do_reset_pwd():
 def request_too_large(e):
     if request.path.startswith('/do_upload'):
         return redirect(url_for('upload_page', toast='err'))
-    return render_modal('请求过big', '上传内容超过big and small限制。', color='#e74c3c', back_url='/')
+    return render_modal('请求过大', '上传内容超过大小限制。', color='#e74c3c', back_url='/')
 
 @app.errorhandler(404)
 def page_not_found(e):
