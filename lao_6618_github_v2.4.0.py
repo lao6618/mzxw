@@ -9,6 +9,7 @@ import threading
 import uuid
 from functools import wraps
 from werkzeug.utils import secure_filename
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 app = Flask(__name__)
 # 限制整个请求体大小（略大于单个文件上限，给 multipart 头留空间）
@@ -68,6 +69,9 @@ input[type="submit"]:active, input[type="button"]:active {
 .img-box img:nth-child(6) { animation-delay: .4s; }
 
 .issue-note { margin-top: 6px; font-size: 12px; color: #bbb; text-align: center; }
+
+/* 全局返回箭头统一为橙色（覆盖各页内联的蓝色） */
+.back-arrow, .side-back, .back, a[aria-label="返回"], .topbar a:first-child { color: #e67e22 !important; }
 
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root), ::view-transition-new(root),
@@ -134,8 +138,107 @@ _GLOBAL_UI_SCRIPT = '''
         history.replaceState({}, '', window.location.pathname);
     }
 })();
+/* 全局返回箭头：点击时优先返回历史页，无历史页则回 /home */
+(function () {
+    function goBack(ev) {
+        if (ev) { ev.preventDefault(); }
+        try {
+            if (window.history && history.length > 1) {
+                history.back();
+            } else {
+                window.location.href = '/home';
+            }
+        } catch (e) {
+            window.location.href = '/home';
+        }
+    }
+    var sels = ['.back-arrow', '.side-back', '.back', 'a[aria-label="返回"]'];
+    var seen = [];
+    sels.forEach(function (sel) {
+        var els = document.querySelectorAll(sel);
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            if ((el.textContent || '').trim().indexOf('←') === -1) continue;
+            if (seen.indexOf(el) !== -1) continue;
+            seen.push(el);
+            el.setAttribute('href', 'javascript:void(0)');
+            /* 用 onclick 覆盖原有内联事件，确保只回退一页（不叠加 addEventListener） */
+            el.onclick = goBack;
+        }
+    });
+    /* topbar 里的“← 返回主页 / ← 返回XXX”文字链接也一并处理 */
+    var tops = document.querySelectorAll('.topbar a');
+    for (var j = 0; j < tops.length; j++) {
+        var t = tops[j];
+        if ((t.textContent || '').trim().indexOf('←') === 0 && seen.indexOf(t) === -1) {
+            seen.push(t);
+            t.setAttribute('href', 'javascript:void(0)');
+            t.onclick = goBack;
+        }
+    }
+})();
 </script>
 '''
+
+_REMEMBER_SCRIPT = """
+<script id="mzxw-remember">
+(function () {
+    if (!window.fetch || !window.Promise) { return; }
+    var KEY = 'mzxw_remember_identity';
+    var auth = window.__MZXW_AUTH__ || {};
+
+    function clearToken() {
+        try { localStorage.removeItem(KEY); } catch (e) {}
+    }
+    function readToken() {
+        try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; }
+    }
+
+    // 打开退出登录页时先删除本地身份，避免退出后又被自动恢复
+    if (auth.path === '/logout') { clearToken(); }
+
+    // 已登录：把服务端签发的身份令牌保存到 localStorage
+    if (auth.logged_in && auth.token) {
+        try { localStorage.setItem(KEY, auth.token); } catch (e) {}
+    }
+
+    window.mzxwLogout = function () {
+        clearToken();
+        location.href = auth.logout_url || '/logout';
+    };
+
+    if (auth.logged_in) { return; }
+
+    // 未登录：只有停留在登录/注册页时才尝试恢复，避免影响公开页面
+    var token = readToken();
+    if (!token || !auth.restore_url) { return; }
+
+    var path = auth.path || location.pathname;
+    var pages = auth.login_paths || [];
+    var onLoginPage = false;
+    for (var i = 0; i < pages.length; i++) {
+        if (path === pages[i]) { onLoginPage = true; break; }
+    }
+    if (!onLoginPage) { return; }
+
+    fetch(auth.restore_url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token }),
+        credentials: 'same-origin'
+    }).then(function (r) {
+        if (!r.ok) { return { ok: false }; }
+        return r.json().catch(function () { return { ok: false }; });
+    }).then(function (data) {
+        if (data && data.ok) {
+            location.replace(auth.home_url || '/home');
+        } else {
+            clearToken();
+        }
+    }).catch(function () {});
+})();
+</script>
+"""
 
 @app.after_request
 def add_global_ui(response):
@@ -151,7 +254,8 @@ def add_global_ui(response):
         html = html.replace('</head>', _GLOBAL_UI_STYLE + '</head>', 1)
         changed = True
     if '</body>' in html:
-        html = html.replace('</body>', _GLOBAL_UI_SCRIPT + '</body>', 1)
+        html = html.replace('</body>',
+                            _build_auth_script() + _REMEMBER_SCRIPT + _GLOBAL_UI_SCRIPT + '</body>', 1)
         changed = True
     if changed:
         response.set_data(html)
@@ -164,6 +268,51 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1, x_for=1)
 # ====================== ProxyFix 中间件结束 ======================
 
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-secret-change-me")
+
+# ====================== 记住登录（localStorage 身份恢复） ======================
+# 登录成功后由服务端签发一个用 secret_key 签名的身份令牌，前端存 localStorage；
+# 下次打开登录页时把令牌交回 /restore_login 换取新的会话。令牌不能伪造，除非
+# secret_key 泄露，因此请不要公开 secret_key（GitHub 版已改用环境变量）。
+REMEMBER_MAX_AGE = 60 * 60 * 24 * 365 * 10   # 10 年，实际只会在退出登录时删除
+_remember_serializer = URLSafeTimedSerializer(app.secret_key, salt='mzxw-remember-login')
+
+
+def issue_remember_token():
+    """给当前已登录会话签发一个可长期使用的身份令牌；公共账号不记住。"""
+    if not session.get('logged_in') or session.get('public_account'):
+        return ''
+    if session.get('is_teacher'):
+        payload = {
+            'v': 1,
+            'role': 'teacher',
+            'name': session.get('login_name', ''),
+            'subject': session.get('teacher_subject', ''),
+        }
+    else:
+        payload = {
+            'v': 1,
+            'role': 'student',
+            'name': session.get('login_name', ''),
+            'kaohao': session.get('login_kaohao', ''),
+        }
+    return _remember_serializer.dumps(payload)
+
+
+def _build_auth_script():
+    """把当前登录身份和恢复接口地址注入页面，供前端 localStorage 逻辑使用。"""
+    payload = {
+        'logged_in': bool(session.get('logged_in')),
+        'token': issue_remember_token(),
+        'restore_url': url_for('restore_login'),
+        'home_url': url_for('home'),
+        'logout_url': url_for('logout'),
+        'path': request.path,
+        'login_paths': ['/', '/login_page', '/login_page_teacher',
+                        '/register', '/register_page_teacher'],
+    }
+    raw = json.dumps(payload, ensure_ascii=False).replace('</', '<\\/')
+    return '<script id="mzxw-auth-data">window.__MZXW_AUTH__ = ' + raw + ';</script>'
+# ====================== 记住登录结束 ======================
 
 # ====================== 自定义日志中间件 ======================
 # 显式使用 UTF-8，避免服务器 locale 是 GBK/GB18030 时 access.log 写成非 UTF-8，
@@ -842,7 +991,7 @@ def check_ban():
         '/do_login', '/do_register', '/do_register_teacher',
         '/login_page_teacher', '/do_login_teacher',
         '/static', '/refresh_captcha', '/verify_captcha',
-        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/mzxw_download'
+        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/mzxw_download', '/restore_login'
     ]
     path = request.path
     is_allowed = False
@@ -1023,7 +1172,6 @@ def index():
         <div class="agreement-text">登录即代表您同意<a href="/mzxw" target="_blank" style="color:blue;text-decoration:underline;">《每周新闻 观看须知》《每周新闻 互动系统同意事项》《每周新闻 网络内容同意事项》</a></div>
         <div class="btn-group-custom">
             <button class="btn-custom" onclick="location.href='{{ url_for('login_page') }}'">登陆</button>
-            <button class="btn-link-custom" onclick="location.href='{{ url_for('register_page') }}'">注册</button>
         </div>
         <img src="/static/mzxw_1.png" class="avatar-img" alt="图标" onclick="openImageViewer('/static/mzxw_1.png')" onerror="this.style.display='none'">
     </div>
@@ -1340,15 +1488,17 @@ def login_page():
                 <input type="text" class="form-control" name="kaohao" placeholder="请输入考号" required inputmode="numeric">
             </div>
             <div class="mb-3">
-                <input type="password" class="form-control" name="password" placeholder="请输入密码" required>
+                <input type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
             </div>
             <div class="mb-4">
                 <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
             </div>
             <div id="formError" class="form-error"></div>
+            <div style="color:#e67e22;font-size:13px;text-align:center;margin:-6px 0 12px;line-height:1.6">
+                首次登录无需注册：输入名单上的考号、真实姓名和密码，即自动注册并登录。
+            </div>
             <div class="d-flex flex-column align-items-center gap-3">
                 <button type="submit" class="btn-submit" id="loginBtn">确认登陆</button>
-                <span class="register-link" onclick="location.href='{{ url_for('register_page') }}'">没有账号？注册账号</span>
             </div>
         </form>
         <span class="teacher-link" onclick="location.href='{{ url_for('login_page_teacher') }}'">我是老师🧑‍🏫要登录？</span>
@@ -1540,12 +1690,14 @@ def login_page_teacher():
                 <input type="text" class="form-control" name="subject" placeholder="请输入所教课目" required>
             </div>
             <div class="mb-4">
-                <input type="password" class="form-control" name="password" placeholder="请输入密码" required>
+                <input type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
             </div>
             <div id="formError" class="form-error"></div>
+            <div style="color:#e67e22;font-size:13px;text-align:center;margin:-6px 0 12px;line-height:1.6">
+                首次登录无需注册：输入名单上的姓名、所教科目和密码，即自动注册并登录。
+            </div>
             <button type="submit" class="btn-submit">确认登陆</button>
         </form>
-        <span class="teacher-register-link" onclick="location.href='{{ url_for('register_page_teacher') }}'">我是老师🧑‍🏫要注册？</span>
         <span class="back-link" onclick="location.href='{{ url_for('login_page') }}'">学生登录</span>
     </div>
 </body>
@@ -1554,413 +1706,14 @@ def login_page_teacher():
 
 @app.route('/register_page_teacher')
 def register_page_teacher():
-    ip = get_client_ip()
-    if is_ip_banned(ip):
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>每周新闻</title>
-            <style>
-                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
-                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
-                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
-            </style>
-        </head>
-        <body>
-            <div>
-                <div class="ban-text">您的IP已被封禁！</div>
-                <div class="ban-sub">请联系管理员处理</div>
-            </div>
-        </body>
-        </html>
-        """)
-    dark_mode = False
-    if 'logged_in' in session:
-        dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
-    dark_mode_css = get_dark_mode_css(dark_mode)
-    return render_template_string('''
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
-        body {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 20px;
-            position: relative;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
-        }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-        .back-arrow {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
-            touch-action: manipulation;
-        }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
-        .reg-card {
-            background: white;
-            border-radius: 16px;
-            padding: 35px 30px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-            max-width: 400px;
-            width: 100%;
-            margin-top: 10px;
-        }
-        .reg-title {
-            font-size: 36px;
-            font-weight: bold;
-            color: #e67e22;
-            text-align: center;
-            margin-bottom: 25px;
-        }
-        .form-control {
-            height: 48px;
-            font-size: 16px;
-            border-radius: 10px;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-        .form-control:focus {
-            border-color: #e67e22;
-            box-shadow: 0 0 0 0.2rem rgba(230, 126, 34, 0.15);
-        }
-        .btn-submit {
-            padding: 12px 30px;
-            font-size: 18px;
-            background: #e67e22;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: 0.2s;
-            touch-action: manipulation;
-            width: 100%;
-        }
-        .btn-submit:active {
-            transform: scale(0.97);
-        }
-        .back-link {
-            color: #1a3b8c;
-            cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-            display: block;
-            text-align: center;
-            margin-top: 12px;
-        }
-        @media (max-width: 480px) {
-            .reg-card {
-                padding: 25px 18px;
-            }
-            .reg-title {
-                font-size: 28px;
-            }
-            .form-control {
-                height: 44px;
-                font-size: 15px;
-            }
-            .btn-submit {
-                font-size: 16px;
-                padding: 10px 20px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
-        }
-    </style>
-    {{ dark_mode_css|safe }}
-</head>
-<body>
-    <a href="{{ url_for('login_page_teacher') }}" class="back-arrow">←</a>
-    <div class="reg-card">
-        <div class="reg-title">老师注册</div>
-        <form action="{{ url_for('do_register_teacher') }}" method="post" id="registerForm">
-            <div class="mb-3">
-                <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
-            </div>
-            <div class="mb-3">
-                <input type="text" class="form-control" name="subject" placeholder="请输入所教课目" required>
-            </div>
-            <div class="mb-3">
-                <input type="password" class="form-control" name="password" placeholder="请设置密码" required>
-            </div>
-            <div class="mb-4">
-                <input type="password" class="form-control" name="confirm_password" placeholder="请确认密码" required>
-            </div>
-            <div id="formError" class="form-error"></div>
-            <button type="submit" class="btn-submit">确认注册</button>
-        </form>
-        <span class="back-link" onclick="location.href='{{ url_for('login_page_teacher') }}'">已有老师账号？去登录</span>
-    </div>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
+    # 老师注册页面已移除：未注册老师可在登录页直接自动注册
+    return redirect(url_for('login_page_teacher'))
+
 
 @app.route('/do_register_teacher', methods=['POST'])
 def do_register_teacher():
-    ip = get_client_ip()
-    if is_ip_banned(ip):
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>每周新闻</title>
-            <style>
-                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
-                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
-                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
-            </style>
-        </head>
-        <body>
-            <div>
-                <div class="ban-text">您的IP已被封禁！</div>
-                <div class="ban-sub">请联系管理员处理</div>
-            </div>
-        </body>
-        </html>
-        """)
-    name = request.form.get('name')
-    subject = request.form.get('subject')
-    password = request.form.get('password')
-    confirm_password = request.form.get('confirm_password')
-    if not password or not password.strip():
-        return redirect(url_for('register_page_teacher', error='emptypwd'))
-    dark_mode = False
-    if 'logged_in' in session:
-        dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
-    dark_mode_css = get_dark_mode_css(dark_mode)
-    if password != confirm_password:
-        return redirect(url_for('register_page_teacher', error='pwdmismatch'))
-    found = False
-    for teacher in teacher_data:
-        if teacher['name'] == name and teacher['subject'] == subject:
-            found = True
-            break
-    if not found:
-        return redirect(url_for('register_page_teacher', error='notfound'))
-    if name in teacher_passwords:
-        return render_template_string('''
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        body {
-            background: rgba(0,0,0,0.04);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal-content {
-            border-radius: 12px;
-            border: none;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-        }
-        .modal-header {
-            border-bottom: none;
-            padding: 20px 24px 8px 24px;
-        }
-        .modal-header .modal-title {
-            font-size: 18px;
-            font-weight: 600;
-            color: #e67e22;
-        }
-        .modal-header .btn-close {
-            font-size: 14px;
-        }
-        .modal-body {
-            padding: 8px 24px 20px 24px;
-        }
-        .modal-body p {
-            font-size: 15px;
-            color: #333;
-            margin-bottom: 0;
-        }
-        .modal-footer {
-            border-top: none;
-            padding: 0 24px 20px 24px;
-            justify-content: center;
-        }
-        .modal-footer .btn {
-            background: #e67e22;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 8px 40px;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        .modal-footer .btn:hover {
-            opacity: 0.9;
-        }
-    </style>
-    {{ dark_mode_css|safe }}
-</head>
-<body>
-    <div class="modal show d-block" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">提示</h5>
-                    <button type="button" class="btn-close" onclick="location.href='{{ url_for('login_page_teacher') }}'"></button>
-                </div>
-                <div class="modal-body">
-                    <p>该老师已注册，请直接登录！</p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn" onclick="location.href='{{ url_for('login_page_teacher') }}'">去登录</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css, dark_mode_css=dark_mode_css)
-    teacher_passwords[name] = password
-    append_state_event('teacher_pwd', name=name, password=password)
-    return render_template_string('''
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        body {
-            background: rgba(0,0,0,0.04);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal-content {
-            border-radius: 12px;
-            border: none;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-        }
-        .modal-header {
-            border-bottom: none;
-            padding: 20px 24px 8px 24px;
-        }
-        .modal-header .modal-title {
-            font-size: 18px;
-            font-weight: 600;
-            color: #e67e22;
-        }
-        .modal-header .btn-close {
-            font-size: 14px;
-        }
-        .modal-body {
-            padding: 8px 24px 20px 24px;
-        }
-        .modal-body p {
-            font-size: 15px;
-            color: #333;
-            margin-bottom: 0;
-        }
-        .modal-footer {
-            border-top: none;
-            padding: 0 24px 20px 24px;
-            justify-content: center;
-        }
-        .modal-footer .btn {
-            background: #e67e22;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 8px 40px;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        .modal-footer .btn:hover {
-            opacity: 0.9;
-        }
-        .countdown {
-            font-size: 24px;
-            font-weight: bold;
-            color: #e67e22;
-        }
-    </style>
-    {{ dark_mode_css|safe }}
-</head>
-<body>
-    <div class="modal show d-block" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">提示</h5>
-                    <button type="button" class="btn-close" onclick="location.href='{{ url_for('login_page_teacher') }}'"></button>
-                </div>
-                <div class="modal-body text-center">
-                    <p>老师注册成功！</p>
-                    <p class="countdown" id="countdown">3</p>
-                    <p>秒后跳转登录</p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn" onclick="location.href='{{ url_for('login_page_teacher') }}'">立即登录</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script>
-        let count = 3;
-        const countdownEl = document.getElementById('countdown');
-        const interval = setInterval(function() {
-            count--;
-            if (count <= 0) {
-                clearInterval(interval);
-                location.href = '{{ url_for('login_page_teacher') }}';
-            } else {
-                countdownEl.textContent = count;
-            }
-        }, 1000);
-    </script>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css, dark_mode_css=dark_mode_css)
+    # 老师注册接口已移除：统一引导到登录页自动注册
+    return redirect(url_for('login_page_teacher'))
 
 
 @app.route('/do_login_teacher', methods=['POST'])
@@ -1982,6 +1735,11 @@ def do_login_teacher():
 
     found = any(t['name'] == name and t['subject'] == subject for t in teacher_data)
     stored = teacher_passwords.get(name)
+    # 自动注册：老师信息在名单内即可登录；未设置密码者用本次输入密码自动注册。
+    if found and not stored and password:
+        teacher_passwords[name] = password
+        append_state_event('teacher_pwd', name=name, password=password)
+        stored = password
     if not found or not stored or stored != password:
         register_login_failure(key)
         lock_wait = get_login_lock_remaining(key)
@@ -1996,6 +1754,7 @@ def do_login_teacher():
     session['login_kaohao'] = 'teacher_' + name
     session['logged_in'] = True
     session['is_teacher'] = True
+    session['teacher_subject'] = subject
     return redirect(url_for('home'))
 
 
@@ -2019,21 +1778,27 @@ def do_login():
     if kaohao in ban_list:
         return redirect(url_for('ban_page'))
 
-    # 只有“账号已设置密码”且“提交了非空密码”才允许登录，
-    # 避免把空密码当成有效密码（data 里很多账号 password 为空）。
-    if password:
-        for user in user_data:
-            if (user['password'] and user['kaohao'] == kaohao
-                    and user['password'] == password and user['name'] == name):
-                clear_login_failures(key)
-                session.clear()
-                session['login_name'] = name
-                session['login_kaohao'] = kaohao
-                session['logged_in'] = True
-                session['is_teacher'] = False
-                if kaohao not in privacy_settings:
-                    privacy_settings[kaohao] = False
-                return redirect(url_for('home'))
+    # 自动注册：考号+姓名在名单内即可登录；未设置密码者用本次输入密码自动注册。
+    found = None
+    for user in user_data:
+        if user['kaohao'] == kaohao and user['name'] == name:
+            found = user
+            break
+    if found is not None and not found.get('password') and password:
+        # 首次登录：把输入的密码写入并持久化（自动注册）
+        found['password'] = password
+        append_state_event('user_pwd', kaohao=kaohao, password=password)
+
+    if found is not None and password and found.get('password') == password:
+        clear_login_failures(key)
+        session.clear()
+        session['login_name'] = name
+        session['login_kaohao'] = kaohao
+        session['logged_in'] = True
+        session['is_teacher'] = False
+        if kaohao not in privacy_settings:
+            privacy_settings[kaohao] = False
+        return redirect(url_for('home'))
 
     register_login_failure(key)
     lock_wait = get_login_lock_remaining(key)
@@ -2041,6 +1806,53 @@ def do_login():
         return render_modal('登录已锁定', f'登录尝试次数过多，请 {lock_wait} 秒后再试。',
                             color='#e74c3c', back_url='/login_page')
     return redirect(url_for('login_page', error='bad'))
+
+
+@app.route('/restore_login', methods=['POST'])
+def restore_login():
+    """用 localStorage 里的签名令牌恢复 Flask 会话（只恢复身份，不碰业务数据）。"""
+    data = request.get_json(silent=True) or {}
+    token = (data.get('token') or '').strip()
+    if not token:
+        return jsonify(ok=False), 400
+    try:
+        payload = _remember_serializer.loads(token, max_age=REMEMBER_MAX_AGE)
+    except (BadSignature, SignatureExpired):
+        return jsonify(ok=False), 400
+    if payload.get('v') != 1:
+        return jsonify(ok=False), 400
+
+    role = payload.get('role')
+    name = payload.get('name', '')
+    if role == 'student':
+        kaohao = payload.get('kaohao', '')
+        user = next((u for u in user_data
+                     if u['kaohao'] == kaohao and u['name'] == name), None)
+        if not user or kaohao in ban_list:
+            return jsonify(ok=False), 403
+        session.clear()
+        session['login_name'] = user['name']
+        session['login_kaohao'] = user['kaohao']
+        session['logged_in'] = True
+        session['is_teacher'] = False
+        if user['kaohao'] not in privacy_settings:
+            privacy_settings[user['kaohao']] = False
+        return jsonify(ok=True)
+
+    if role == 'teacher':
+        subject = payload.get('subject', '')
+        if not any(t['name'] == name and t['subject'] == subject for t in teacher_data):
+            return jsonify(ok=False), 403
+        session.clear()
+        session['login_name'] = name
+        session['login_kaohao'] = 'teacher_' + name
+        session['logged_in'] = True
+        session['is_teacher'] = True
+        session['teacher_subject'] = subject
+        return jsonify(ok=True)
+
+    return jsonify(ok=False), 400
+
 
 @app.route('/ban')
 def ban_page():
@@ -2797,7 +2609,7 @@ def mzxw_download():
 
         <div class="notice">
             <b>说明：</b>本站所有安装包均由我方自行编译打包，未经任何第三方修改。在文件未被他人篡改的前提下，
-            本站文件不含病毒。请勿关闭手机或电脑的安全防护（如智能应用控制 SAC、防火墙、火绒），
+            本站站内文件不含病毒。请勿关闭手机或电脑的安全防护（如智能应用控制 SAC、防火墙、火绒），
             若因关闭防护导致安全问题，我方不承担责任。Windows 客户端仅适用于 Windows 系统，安卓客户端仅适用于安卓系统。
         </div>
 
@@ -4273,6 +4085,18 @@ def xian():
         .xian-btn.bilibili {
             background: #00a1d6;
         }
+        .xian-btn.bj {
+            background: #27ae60;
+        }
+        .xian-btn.yy {
+            background: #e67e22;
+        }
+        .xian-btn.ls {
+            background: #a0522d;
+        }
+        .xian-btn.wysz {
+            background: #16a085;
+        }
         @media (max-width: 480px) {
             .title {
                 font-size: 28px;
@@ -4300,13 +4124,14 @@ def xian():
     <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="title">闲得慌</div>
     <div class="warning-text">⚠️ 以下跳转网站均不是《周闻》网站，请注意网络安全！</div>
-    <button class="xian-btn gov" onclick="window.open('https://github.com/', '_blank')">查看网页源代码（隐私保护板）</button>
     <button class="xian-btn gov" onclick="window.open('https://www.gov.cn/zhengce/', '_blank')">中国政府网</button>
+    <button class="xian-btn gov" onclick="window.open('https://github.com/', '_blank')">查看网页源代码（隐私保护板）</button>
+    <button class="xian-btn bj" onclick="window.open('https://example.com/', '_blank')">班级管理</button>
+    <button class="xian-btn yy" onclick="window.open('https://example.com/', '_blank')">英语网站</button>
+    <button class="xian-btn ls" onclick="window.open('https://example.com/', '_blank')">历史网站</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
     <button class="xian-btn bilibili" onclick="window.open('https://www.bilibili.com/', '_blank')">bilibili小约翰可汗</button>
-    <button class="xian-btn bj" onclick="window.open('https://example.com/', '_blank')">班级管理</button>
-    <button class="xian-btn yy" onclick="window.open('https://example.com/', '_blank')">英语打卡</button>
-    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页时钟</button>
+    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页十中，啊不，时钟</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
@@ -5811,331 +5636,15 @@ def logout():
 
 @app.route('/register')
 def register_page():
-    ip = get_client_ip()
-    if is_ip_banned(ip):
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>每周新闻</title>
-            <style>
-                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
-                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
-                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
-            </style>
-        </head>
-        <body>
-            <div>
-                <div class="ban-text">您的IP已被封禁！</div>
-                <div class="ban-sub">请联系管理员处理</div>
-            </div>
-        </body>
-        </html>
-        """)
-    dark_mode = False
-    if 'logged_in' in session:
-        dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
-    dark_mode_css = get_dark_mode_css(dark_mode)
-    return render_template_string('''
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
-        body {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 30px 20px;
-            position: relative;
-            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
-        }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-        .back-arrow {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
-            touch-action: manipulation;
-        }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
-        .reg-card {
-            background: white;
-            border-radius: 16px;
-            padding: 30px 25px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-            max-width: 420px;
-            width: 100%;
-            margin-top: 10px;
-        }
-        .reg-title {
-            font-size: 36px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
-            margin-bottom: 25px;
-        }
-        .form-control {
-            height: 48px;
-            font-size: 16px;
-            border-radius: 10px;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-        .form-control:focus {
-            border-color: #1a3b8c;
-            box-shadow: 0 0 0 0.2rem rgba(26,59,140,0.15);
-        }
-        .btn-submit {
-            padding: 12px 30px;
-            font-size: 18px;
-            background: #1a3b8c;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: 0.2s;
-            touch-action: manipulation;
-            width: 100%;
-        }
-        .btn-submit:active {
-            transform: scale(0.97);
-        }
-        .login-link {
-            color: #1a3b8c;
-            cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-        }
-        .teacher-register-link {
-            color: #e67e22;
-            cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-            display: block;
-            text-align: center;
-            margin-top: 8px;
-        }
-        @media (max-width: 480px) {
-            .reg-card {
-                padding: 20px 16px;
-            }
-            .reg-title {
-                font-size: 28px;
-            }
-            .form-control {
-                height: 44px;
-                font-size: 15px;
-            }
-            .btn-submit {
-                font-size: 16px;
-                padding: 10px 20px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
-        }
-    </style>
-    {{ dark_mode_css|safe }}
-</head>
-<body>
-    <a href="{{ url_for('index') }}" class="back-arrow">←</a>
-    <div class="reg-card">
-        <div class="reg-title">注册</div>
-        <div id="formError" class="form-error"></div>
-        <form action="{{ url_for('do_register') }}" method="post" id="registerForm">
-            <div class="mb-3">
-                <input type="text" class="form-control" name="kaohao" placeholder="请输入考号" required inputmode="numeric">
-            </div>
-            <div class="mb-3">
-                <input type="password" class="form-control" name="password" placeholder="请设置新密码" required>
-            </div>
-            <div class="mb-4">
-                <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
-            </div>
-            <div class="d-flex flex-column flex-sm-row align-items-center gap-3">
-                <button type="submit" class="btn-submit">确认注册</button>
-                <span class="login-link" onclick="location.href='{{ url_for('login_page') }}'">已有账号？登陆账号</span>
-            </div>
-        </form>
-        <span class="teacher-register-link" onclick="location.href='{{ url_for('register_page_teacher') }}'">我是老师🧑‍🏫要注册？</span>
-    </div>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
+    # 注册页面已移除：未注册用户可在登录页直接自动注册
+    return redirect(url_for('login_page'))
+
 
 @app.route('/do_register', methods=['POST'])
 def do_register():
-    ip = get_client_ip()
-    if is_ip_banned(ip):
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>每周新闻</title>
-            <style>
-                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
-                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
-                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
-            </style>
-        </head>
-        <body>
-            <div>
-                <div class="ban-text">您的IP已被封禁！</div>
-                <div class="ban-sub">请联系管理员处理</div>
-            </div>
-        </body>
-        </html>
-        """)
-    kaohao = request.form.get('kaohao')
-    new_pwd = request.form.get('password')
-    name = request.form.get('name')
-    if not new_pwd or not new_pwd.strip():
-        return redirect(url_for('register_page', error='emptypwd'))
-    target_user = None
-    for user in user_data:
-        if user['kaohao'] == kaohao and user['name'] == name:
-            target_user = user
-            break
-    if target_user is not None:
-        if target_user['password'] != '':
-            return render_template_string('''
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        body {
-            background: rgba(0,0,0,0.04);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal-content {
-            border-radius: 12px;
-            border: none;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-        }
-        .modal-header {
-            border-bottom: none;
-            padding: 20px 24px 8px 24px;
-        }
-        .modal-header .modal-title {
-            font-size: 18px;
-            font-weight: 600;
-            color: #1a3b8c;
-        }
-        .modal-header .btn-close {
-            font-size: 14px;
-        }
-        .modal-body {
-            padding: 8px 24px 20px 24px;
-        }
-        .modal-body p {
-            font-size: 15px;
-            color: #333;
-            margin-bottom: 0;
-        }
-        .modal-footer {
-            border-top: none;
-            padding: 0 24px 20px 24px;
-            justify-content: center;
-        }
-        .modal-footer .btn {
-            background: #1a3b8c;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 8px 40px;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        .modal-footer .btn:hover {
-            opacity: 0.9;
-        }
-        .countdown {
-            font-size: 24px;
-            font-weight: bold;
-            color: #1a3b8c;
-        }
-    </style>
-</head>
-<body>
-    <div class="modal show d-block" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">提示</h5>
-                    <button type="button" class="btn-close" onclick="location.href='{{ url_for('index') }}'"></button>
-                </div>
-                <div class="modal-body text-center">
-                    <p>已注册</p>
-                    <p class="countdown" id="countdown">3</p>
-                    <p>秒后登录</p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn" onclick="location.href='{{ url_for('login_page') }}'">立即登录</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script>
-        let count = 3;
-        const countdownEl = document.getElementById('countdown');
-        const interval = setInterval(function() {
-            count--;
-            if (count <= 0) {
-                clearInterval(interval);
-                location.href = '{{ url_for('login_page') }}';
-            } else {
-                countdownEl.textContent = count;
-            }
-        }, 1000);
-    </script>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css)
-        target_user['password'] = new_pwd
-        append_state_event('user_pwd', kaohao=target_user['kaohao'], password=new_pwd)
-        return redirect(url_for('login_page'))
-    else:
-        return redirect(url_for('register_page', error='mismatch'))
+    # 注册接口已移除：统一引导到登录页自动注册
+    return redirect(url_for('login_page'))
+
 
 @app.route('/txzp')
 @login_required
@@ -6400,6 +5909,7 @@ def home():
     is_teacher = session.get('is_teacher', False)
     is_public = session.get('public_account', False)
     show_admin = login_kaohao in op_list
+    can_history_admin = (login_kaohao == '10000000003') or (is_teacher and session.get('teacher_subject', '') == '历史')
     if is_public:
         welcome_msg = "您登录的是公共账号"
     else:
@@ -6595,6 +6105,9 @@ def home():
         <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件上传</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('xian') }}'">闲得慌</button>
+        {% if can_history_admin %}
+        <button class="menu-btn" onclick="location.href='{{ url_for('history_admin') }}'">历史背诵 · 数据管理</button>
+        {% endif %}
         <button class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
     </div>
     <div class="footer-custom">
@@ -6602,7 +6115,369 @@ def home():
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin)
+
+# ====================== 历史背诵 · 教师数据管理（站内） ======================
+_HISTORY_DB_BASE = os.environ.get("HISTORY_DB_BASE", "https://your-history-app.example.com/.cloud/database/rest")
+_HISTORY_DB_KEY = os.environ.get("HISTORY_DB_KEY", "your-publishable-key")
+_HISTORY_MAX_STUDENT = 51
+
+
+def _history_db(method, path, body=None, prefer=None, timeout=8):
+    import urllib.request
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    headers = {"x-wb-webapp-access-key": _HISTORY_DB_KEY, "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+        headers["Prefer"] = prefer or "return=representation"
+    elif prefer:
+        headers["Prefer"] = prefer
+    req = urllib.request.Request(_HISTORY_DB_BASE + path, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8")
+        return json.loads(raw) if raw.strip() else None
+
+
+def _history_get_student(no):
+    rows = _history_db("GET", "/scores?student_no=eq.%d&select=student_no,name,score" % int(no)) or []
+    if not rows:
+        return None
+    r = rows[0]
+    return {"name": r.get("name") or "", "score": int(r.get("score") or 0)}
+
+
+def _history_upsert(no, name=None, score=None):
+    cur = _history_get_student(no)
+    if cur is None:
+        body = {"student_no": int(no), "name": (name or ("学生%d" % int(no))), "score": int(score or 0)}
+        _history_db("POST", "/scores", body)
+        return
+    patch = {}
+    if name is not None and str(name).strip():
+        patch["name"] = str(name).strip()
+    if score is not None:
+        patch["score"] = int(score)
+    if patch:
+        _history_db("PATCH", "/scores?student_no=eq.%d" % int(no), patch)
+
+
+def _history_ranking():
+    rows = _history_db("GET", "/scores?select=student_no,name,score&order=student_no.asc") or []
+    items = []
+    for r in rows:
+        try:
+            no = int(r["student_no"])
+        except (TypeError, ValueError):
+            continue
+        if 1 <= no <= _HISTORY_MAX_STUDENT:
+            items.append({
+                "no": no,
+                "name": r.get("name") or ("学生%d" % no),
+                "score": int(r.get("score") or 0),
+            })
+    items.sort(key=lambda x: (-x["score"], x["no"]))
+    return items
+
+
+def _history_parse_no(raw):
+    try:
+        no = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    if 1 <= no <= _HISTORY_MAX_STUDENT:
+        return no
+    return None
+
+
+def _history_teacher_only():
+    kaohao = session.get('login_kaohao', '')
+    if kaohao == '10000000003':  # 3 号学生（历史课代表）
+        return True
+    return bool(session.get('logged_in') and session.get('is_teacher') and session.get('teacher_subject') == '历史')
+
+
+_HISTORY_ADMIN_HTML = '''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>教师数据管理 · 历史背诵</title>
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+        :root{
+          --bg:#0f172a; --panel:#1e293b; --panel2:#243449; --line:#334155;
+          --txt:#e2e8f0; --sub:#94a3b8; --acc:#38bdf8; --acc2:#818cf8;
+          --ok:#4ade80; --bad:#f87171; --gold:#fbbf24;
+        }
+        body{
+          font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+          background:linear-gradient(160deg,#0f172a,#16243d 55%,#0f172a);
+          color:var(--txt); min-height:100vh; line-height:1.6;
+        }
+        .wrap{ max-width:860px; margin:0 auto; padding:24px 18px 60px; }
+        .hero{ text-align:center; padding:12px 0 8px; }
+        .hero h1{ font-size:21px; letter-spacing:.5px; }
+        .hero p{ color:var(--sub); font-size:14px; margin-top:6px; }
+        .card{
+          background:var(--panel); border:1px solid var(--line);
+          border-radius:16px; padding:22px; margin-top:18px;
+        }
+        .card h2{ font-size:17px; margin-bottom:14px; display:flex; align-items:center; gap:8px; font-weight:700; }
+        .card h2 .dot{ width:8px;height:8px;border-radius:50%;background:var(--acc); display:inline-block; }
+        input[type=text],input[type=number]{
+          width:100%; padding:11px 12px; border-radius:10px;
+          background:var(--panel2); border:1px solid var(--line);
+          color:var(--txt); font-size:15px; outline:none;
+        }
+        input:focus{ border-color:var(--acc); }
+        input::placeholder{ color:#64748b; }
+        .btn{
+          display:inline-block; width:100%; padding:12px; border:none;
+          border-radius:11px; font-size:15px; font-weight:600; cursor:pointer;
+          background:var(--acc); color:#0f172a; margin-top:16px;
+          text-decoration:none; text-align:center;
+        }
+        .btn:hover{ filter:brightness(1.08); }
+        .btn.ghost{ background:transparent; border:1px solid var(--line); color:var(--txt); }
+        .row{ display:flex; gap:10px; }
+        .row>*{ flex:1; }
+        .hint{ font-size:12.5px; color:var(--sub); margin-top:8px; }
+        .rank{ width:100%; border-collapse:collapse; }
+        .rank td,.rank th{ padding:9px 8px; text-align:left; font-size:14px; border-bottom:1px solid var(--line); }
+        .rank th{ color:var(--sub); font-weight:500; font-size:12.5px; }
+        .rank .no{ width:42px; color:var(--sub); }
+        .rank .sc{ text-align:right; color:var(--gold); font-weight:600; }
+        .topbar{
+          display:flex; justify-content:space-between; align-items:center;
+          padding:10px 0 0; font-size:13px; color:var(--sub);
+        }
+        .topbar a{ color:var(--acc); text-decoration:none; }
+        .alert{ padding:11px 14px; border-radius:11px; margin-top:14px; font-size:14px; }
+        .alert.ok{ background:rgba(74,222,128,.14); color:var(--ok); border:1px solid rgba(74,222,128,.35); }
+        .alert.err{ background:rgba(248,113,113,.14); color:var(--bad); border:1px solid rgba(248,113,113,.35); }
+        .stat-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:16px; }
+        .stat{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; text-align:center; }
+        .stat b{ display:block; font-size:24px; color:var(--gold); }
+        .stat span{ font-size:12px; color:var(--sub); }
+        .adm-add{ display:grid; grid-template-columns:1fr 1.3fr 1fr auto; gap:8px; }
+        .adm-row{ display:grid; grid-template-columns:1.4fr 1fr auto auto; gap:6px; align-items:center; }
+        .adm-row input{ padding:7px 9px; font-size:13.5px; }
+        .mini{ padding:7px 12px; border-radius:8px; border:none; background:var(--acc); color:#0f172a; font-size:13px; font-weight:600; cursor:pointer; }
+        .mini.danger{ background:var(--bad); color:#0f172a; }
+        .adm-table td{ vertical-align:middle; }
+        @media(max-width:560px){
+          .adm-add{ grid-template-columns:1fr 1fr; }
+          .adm-row{ grid-template-columns:1fr 0.8fr auto auto; }
+          .stat-grid{ grid-template-columns:1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><a href="{{ url_for('home') }}">← 返回主页</a><a href="https://example.com/">返回历史背诵网站</a></div>
+  <div class="hero"><h1>🛠️ 教师数据管理</h1>
+    <p>积分存在云数据库里，这里的修改立刻生效、重启不丢</p></div>
+
+  {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="alert err">{{ err }}</div>{% endif %}
+
+  <div class="stat-grid">
+    <div class="stat"><b>{{ rank|length }}</b><span>有记录的学生</span></div>
+    <div class="stat"><b>{{ total_score }}</b><span>全班总积分</span></div>
+    <div class="stat"><b>{{ attempts|length }}</b><span>最近答题记录</span></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot"></span>添加 / 直接设定某个学生</h2>
+    <form method="post" action="{{ url_for('history_admin_add') }}" class="adm-add">
+      <input type="number" name="no" min="1" max="{{ max_student }}" placeholder="学号 1~51" required>
+      <input type="text" name="name" maxlength="20" placeholder="姓名">
+      <input type="number" name="score" value="0" placeholder="初始积分">
+      <button class="btn" type="submit" style="margin:0;width:auto;padding:11px 18px">保存</button>
+    </form>
+    <div class="hint">学号已存在时会更新姓名和积分；不存在则新建。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot" style="background:var(--gold)"></span>积分榜管理</h2>
+    {% if rank %}
+    <table class="rank adm-table">
+      <thead><tr><th class="no">名次</th><th>学号</th><th>姓名</th><th>积分</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rank %}
+        <tr>
+          <td class="no">{{ loop.index }}</td>
+          <td>{{ r.no }} 号</td>
+          <td colspan="3">
+            <form method="post" class="adm-row">
+              <input type="hidden" name="no" value="{{ r.no }}">
+              <input type="text" name="name" value="{{ r.name }}" maxlength="20" aria-label="姓名">
+              <input type="number" name="score" value="{{ r.score }}" aria-label="积分">
+              <button class="mini" type="submit" formaction="{{ url_for('history_admin_update') }}">保存</button>
+              <button class="mini danger" type="submit" formaction="{{ url_for('history_admin_delete') }}"
+                      onclick="return confirm('确定删除 {{ r.no }} 号（{{ r.name }}）的积分记录吗？')">删除</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="hint" style="text-align:center;padding:14px">还没有任何学生记录</div>
+    {% endif %}
+
+    <div class="row" style="margin-top:16px">
+      <a class="btn ghost" style="margin:0;text-align:center" href="{{ url_for('history_admin_export') }}">导出成绩 CSV</a>
+      <form method="post" action="{{ url_for('history_admin_clear') }}" style="margin:0"
+            onsubmit="return confirm('确定清空全部积分榜和答题记录吗？此操作不可恢复！')">
+        <button class="btn" type="submit" style="margin:0;background:var(--bad);color:#0f172a">清空全部数据</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot" style="background:var(--acc2)"></span>最近答题记录</h2>
+    {% if attempts %}
+    <table class="rank">
+      <thead><tr><th>时间</th><th>学生</th><th>模式</th><th>答对</th><th class="sc">得分</th></tr></thead>
+      <tbody>
+      {% for a in attempts %}
+        <tr>
+          <td style="font-size:12.5px;color:var(--sub)">{{ (a.created_at or '')[:19]|replace('T',' ') }}</td>
+          <td>{{ a.student_no }} 号</td>
+          <td>{{ '双人PK' if a.mode == 'pk' else '单人答题' }}</td>
+          <td>{{ a.correct }} / {{ a.total }}</td>
+          <td class="sc">{{ a.score }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="hint" style="text-align:center;padding:14px">还没有答题记录</div>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>
+'''
+
+
+@app.route('/history_admin')
+@login_required
+def history_admin():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    msg = request.args.get('msg', '')
+    err = request.args.get('err', '')
+    rank, attempts = [], []
+    try:
+        rank = _history_ranking()
+        attempts = _history_db("GET", "/attempts?select=*&order=created_at.desc&limit=80") or []
+    except Exception:
+        err = err or '读取云数据库失败，请稍后刷新重试'
+    total_score = sum(r['score'] for r in rank)
+    return render_template_string(
+        _HISTORY_ADMIN_HTML,
+        rank=rank, attempts=attempts, total_score=total_score,
+        max_student=_HISTORY_MAX_STUDENT, msg=msg, err=err,
+    )
+
+
+@app.route('/history_admin/add', methods=['POST'])
+@login_required
+def history_admin_add():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    no = _history_parse_no(request.form.get('no'))
+    if no is None:
+        return redirect(url_for('history_admin', err='学号需在 1~51 之间'))
+    name = (request.form.get('name') or '').strip()[:20]
+    try:
+        score = int(request.form.get('score', '0') or 0)
+    except ValueError:
+        return redirect(url_for('history_admin', err='积分必须是整数'))
+    try:
+        _history_upsert(no, name or ('学生%d' % no), score)
+    except Exception:
+        return redirect(url_for('history_admin', err='保存失败，请稍后重试'))
+    return redirect(url_for('history_admin', msg='已添加/更新 %d 号' % no))
+
+
+@app.route('/history_admin/update', methods=['POST'])
+@login_required
+def history_admin_update():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    no = _history_parse_no(request.form.get('no'))
+    if no is None:
+        return redirect(url_for('history_admin', err='学号无效'))
+    name = (request.form.get('name') or '').strip()[:20]
+    raw_score = (request.form.get('score') or '').strip()
+    score = None
+    if raw_score != '':
+        try:
+            score = int(raw_score)
+        except ValueError:
+            return redirect(url_for('history_admin', err='积分必须是整数'))
+        if score < -100000 or score > 100000:
+            return redirect(url_for('history_admin', err='积分超出范围'))
+    try:
+        _history_upsert(no, name or None, score)
+    except Exception:
+        return redirect(url_for('history_admin', err='保存失败，请稍后重试'))
+    return redirect(url_for('history_admin', msg='已保存 %d 号' % no))
+
+
+@app.route('/history_admin/delete', methods=['POST'])
+@login_required
+def history_admin_delete():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    no = _history_parse_no(request.form.get('no'))
+    if no is None:
+        return redirect(url_for('history_admin', err='学号无效'))
+    try:
+        _history_db("DELETE", "/scores?student_no=eq.%d" % int(no))
+    except Exception:
+        return redirect(url_for('history_admin', err='删除失败，请稍后重试'))
+    return redirect(url_for('history_admin', msg='已删除 %d 号' % no))
+
+
+@app.route('/history_admin/clear', methods=['POST'])
+@login_required
+def history_admin_clear():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    try:
+        _history_db("DELETE", "/scores?student_no=gte.0")
+        _history_db("DELETE", "/attempts?id=gte.0")
+    except Exception:
+        return redirect(url_for('history_admin', err='清空失败，请稍后重试'))
+    return redirect(url_for('history_admin', msg='积分榜与答题记录已清空'))
+
+
+@app.route('/history_admin/export.csv')
+@login_required
+def history_admin_export():
+    if not _history_teacher_only():
+        return redirect(url_for('home'))
+    import csv as _csv
+    import io as _io
+    from flask import Response
+    buf = _io.StringIO()
+    w = _csv.writer(buf)
+    w.writerow(['名次', '学号', '姓名', '积分'])
+    for i, r in enumerate(_history_ranking(), 1):
+        w.writerow([i, r['no'], r['name'], r['score']])
+    data = '\ufeff' + buf.getvalue()
+    return Response(
+        data,
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': 'attachment; filename=history_scores.csv'},
+    )
+
 
 # ====================== 管理员模块 ======================
 @app.route('/admin')
