@@ -1,5 +1,5 @@
 from flask import Flask, render_template_string, request, redirect, url_for, session, jsonify, send_file, send_from_directory
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from html import escape as html_escape
 import os
 import time
@@ -510,22 +510,16 @@ def verify_captcha():
     return jsonify({'success': True, 'redirect': request.referrer or '/'})
 
 def check_admin_access(f):
+    """四权限及以上可访问原管理员控制台；权限不足弹窗提示。"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'logged_in' not in session:
+        if not session.get('logged_in'):
             return redirect(url_for('login_page'))
-        kaohao = session.get('login_kaohao', '')
-        if kaohao not in op_list:
+        if not can_access_admin():
             ip = get_client_ip()
             ip_admin_warn_count[ip] = ip_admin_warn_count.get(ip, 0) + 1
-            logging.warning(f"[安全] {ip}（{kaohao}）尝试访问管理页面，累计 {ip_admin_warn_count[ip]} 次")
-            return render_modal(
-                '⚠️ 无访问权限',
-                '您正在尝试访问需要管理员权限的页面。\n此操作已被记录，请返回首页。',
-                color='#e74c3c',
-                back_url=url_for('home'),
-                back_text='返回首页'
-            )
+            logging.warning(f"[安全] {ip}（{session.get('login_kaohao', '')}）尝试访问管理页面，累计 {ip_admin_warn_count[ip]} 次")
+            return render_no_perm()
         return f(*args, **kwargs)
     return decorated_function
 
@@ -616,7 +610,141 @@ teacher_data = [
 ]
 
 teacher_passwords = {}
-op_list = ["10000000003"]
+op_list = ["10000000003"]  # 旧的普通管理员列表，仅用于权限迁移兼容
+
+# ====================== 权限系统 ======================
+# 0 = 未登录；1~6 = 登录后的权限等级，等级越高包含越低等级的全部权限。
+PERM_LEVEL_NAMES = {
+    0: '未登录',
+    1: '一权限',
+    2: '二权限',
+    3: '三权限',
+    4: '四权限',
+    5: '五权限',
+    6: '六权限',
+}
+PERM_LEVEL_DESCS = {
+    1: '首页、设置、个人中心',
+    2: '每周新闻下载、闲得慌',
+    3: '文件上传、同学照片、师生档案',
+    4: '原普通管理权限（密码管理、封禁管理）',
+    5: '历史网站管理',
+    6: '最高权限：全部功能 + 权限管理 + 显示备案号',
+}
+# 3号同学3号同学固定为六权限，任何人不可以更改他的权限
+FIXED_SUPER_KEY = '10000000003'
+FIXED_SUPER_NAME = '3号同学'
+# key 为学生考号或 'teacher_姓名'；未记录者默认一权限
+user_permissions = {FIXED_SUPER_KEY: 6}
+
+
+def get_permission(key):
+    """查询某个账号（学生考号 / teacher_姓名）的权限等级。"""
+    if not key:
+        return 0
+    if key == FIXED_SUPER_KEY:
+        return 6
+    if key in user_permissions:
+        try:
+            lvl = int(user_permissions[key])
+        except (TypeError, ValueError):
+            lvl = 1
+        return max(1, min(6, lvl))
+    if key in op_list:
+        return 4
+    return 1
+
+
+def current_permission():
+    """当前登录会话的权限等级；未登录为 0。"""
+    if not session.get('logged_in'):
+        return 0
+    return get_permission(session.get('login_kaohao', ''))
+
+
+def render_no_perm(back_url=None):
+    """权限不足时的统一弹窗。"""
+    return render_modal('无权限', '无权限，请联系管理员获取权限', color='#e74c3c',
+                        back_url=back_url or url_for('home'), back_text='返回首页')
+
+
+def require_perm(min_level):
+    """权限不足时弹窗提示；未登录交给 login_required / before_request 处理。"""
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            # 权限系统生效前（北京时间 2027-01-01 00:00 之前）按旧规则放行
+            if not perm_system_active():
+                return f(*args, **kwargs)
+            if current_permission() < min_level:
+                return render_no_perm()
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
+
+
+# ====================== 权限系统生效时间 ======================
+# 权限系统于北京时间 2027-01-01 00:00:00 起生效；此前网站按旧版权限规则运行。
+BEIJING_TZ = timezone(timedelta(hours=8))
+PERM_SYSTEM_EFFECTIVE = datetime(2027, 1, 1, 0, 0, 0, tzinfo=BEIJING_TZ)
+
+
+def perm_system_active():
+    """权限系统是否已生效（按北京时间判断）。"""
+    return datetime.now(BEIJING_TZ) >= PERM_SYSTEM_EFFECTIVE
+
+
+def legacy_admin():
+    """旧规则：登录账号在旧管理员名单 op_list 内。"""
+    return bool(session.get('logged_in')) and session.get('login_kaohao', '') in op_list
+
+
+def legacy_history_admin():
+    """旧规则：3 号同学（历史课代表）或历史老师可管理历史背诵数据。"""
+    kh = session.get('login_kaohao', '')
+    if kh == FIXED_SUPER_KEY:
+        return True
+    return bool(session.get('logged_in') and session.get('is_teacher') and session.get('teacher_subject') == '历史')
+
+
+def can_access_admin():
+    """是否有管理控制台权限（四权限及以上；生效前按旧管理员名单）。"""
+    if perm_system_active():
+        return current_permission() >= 4
+    return legacy_admin()
+
+
+def can_history_admin():
+    """是否能管理历史背诵数据（五权限及以上；生效前按旧规则）。"""
+    if perm_system_active():
+        return current_permission() >= 5
+    return legacy_history_admin()
+
+
+def is_super_admin():
+    """是否有最高权限（六权限；生效前仅固定 3 号）。"""
+    if perm_system_active():
+        return current_permission() >= 6
+    return bool(session.get('logged_in')) and session.get('login_kaohao', '') == FIXED_SUPER_KEY
+
+
+def admin_key(key):
+    """某个考号是否属于管理员（生效前按旧管理员名单）。"""
+    if not key:
+        return False
+    if perm_system_active():
+        return get_permission(key) >= 4
+    return key in op_list or key == FIXED_SUPER_KEY
+
+
+def can_see_icp():
+    """备案号仅六权限可见；权限系统生效前按旧规则所有人可见。"""
+    if not perm_system_active():
+        return True
+    return current_permission() >= 6
+
+
+# ====================== 权限系统结束 ======================
 ban_list = []
 feedback_list = []
 next_feedback_id = 1
@@ -731,6 +859,14 @@ def load_state_log():
                                 op_list.append(kh)
                             elif not event.get('value') and kh in op_list:
                                 op_list.remove(kh)
+                    elif etype == 'perm':
+                        pk = event.get('key') or event.get('kaohao')
+                        try:
+                            lvl = int(event.get('value'))
+                        except (TypeError, ValueError):
+                            lvl = None
+                        if pk and lvl is not None and 1 <= lvl <= 6 and pk != FIXED_SUPER_KEY:
+                            user_permissions[pk] = lvl
                     elif etype == 'ban':
                         kh = event.get('kaohao')
                         if kh:
@@ -784,6 +920,8 @@ def write_state_snapshot():
         append_state_event('privacy', kaohao=kh, value=value)
     for kh, value in dark_mode_preferences.items():
         append_state_event('dark', kaohao=kh, value=value)
+    for pk, lvl in user_permissions.items():
+        append_state_event('perm', key=pk, value=lvl)
 
 load_state_log()
 write_state_snapshot()
@@ -991,8 +1129,11 @@ def check_ban():
         '/do_login', '/do_register', '/do_register_teacher',
         '/login_page_teacher', '/do_login_teacher',
         '/static', '/refresh_captcha', '/verify_captcha',
-        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/mzxw_download', '/restore_login'
+        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/restore_login'
     ]
+    if not perm_system_active():
+        # 权限系统生效前：与旧版一致，未登录也可以访问下载页
+        allowed_routes_no_login.append('/mzxw_download')
     path = request.path
     is_allowed = False
     for route in allowed_routes_no_login:
@@ -2173,7 +2314,23 @@ def mzxw():
 
 _FILE_HASH_CACHE = {}
 
+@app.route('/mzxw_download/windows.exe')
+@require_perm(2)
+def mzxw_download_windows():
+    """下载 Windows 客户端：服务器上存为 static/mzxw_app.exe，下载到本机时文件名为 每周新闻.exe。"""
+    from urllib.parse import quote
+    exe_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'mzxw_app.exe')
+    if not os.path.exists(exe_path):
+        return '安装包暂未上传', 404
+    resp = send_file(exe_path, mimetype='application/octet-stream', conditional=True)
+    resp.headers['Content-Disposition'] = (
+        'attachment; filename="mzxw_app.exe"; filename*=UTF-8\'\'' + quote('每周新闻.exe'))
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
 @app.route('/mzxw_download')
+@require_perm(2)
 def mzxw_download():
     import hashlib
 
@@ -2457,7 +2614,7 @@ def mzxw_download():
                  onerror="this.src='/static/mzxw_2.png'">
             <div>
                 <h1>下载每周新闻客户端</h1>
-                <p class="meta">版本 1.0.1 · 更新于 {{ last_updated }}</p>
+                <p class="meta">版本 2.0.0（Windows）/ 1.0.1（安卓）· 更新于 {{ last_updated }}</p>
             </div>
         </section>
 
@@ -2484,11 +2641,11 @@ def mzxw_download():
                     <li><span>文件格式</span><b>EXE</b></li>
                 </ul>
                 {% if exe_exists %}
-                <a class="btn" href="/static/mzxw_app.exe" download>下载 Windows 版</a>
+                <a class="btn" href="/mzxw_download/windows.exe?v={{ exe_sha[:8] }}" download="每周新闻.exe">下载 Windows 版</a>
                 {% else %}
                 <a class="btn ghost" href="javascript:void(0)">暂未上传</a>
                 {% endif %}
-                <p class="btn-note">ARM64 版本暂未提供</p>
+                <p class="btn-note">下载后文件名为 每周新闻.exe · ARM64 版本暂未提供</p>
             </div>
 
             <div class="card">
@@ -2598,7 +2755,7 @@ def mzxw_download():
                 {% endif %}
                 {% if exe_exists %}
                 <li>
-                    <span class="name">mzxw_app.exe</span>
+                    <span class="name">每周新闻.exe</span>
                     <span class="size">{{ exe_size }} MB</span>
                     <button class="copy" data-copy="sha-exe" type="button">复制校验值</button>
                     <code id="sha-exe">{{ exe_sha }}</code>
@@ -2616,10 +2773,12 @@ def mzxw_download():
         <p class="updated">最后更新：{{ last_updated }}</p>
     </main>
 
+    {% if can_see_icp %}
     <footer class="footer">
         粤ICP备00000000号 &nbsp;|&nbsp;
         <a href="http://beian.miit.gov.cn" target="_blank" rel="noopener">http://beian.miit.gov.cn</a>
     </footer>
+    {% endif %}
 
     <script>
         (function () {
@@ -2660,7 +2819,7 @@ def mzxw_download():
 </html>
 ''', last_updated=last_updated, apk_size=apk_size, exe_size=exe_size,
      apk_sha=apk_sha, exe_sha=exe_sha,
-     apk_exists=apk_exists, exe_exists=exe_exists)
+     apk_exists=apk_exists, exe_exists=exe_exists, can_see_icp=can_see_icp())
 
 
 def public_account_captcha_required(f):
@@ -2671,6 +2830,7 @@ def public_account_captcha_required(f):
 
 @app.route('/card')
 @login_required
+@require_perm(3)
 @public_account_captcha_required
 def card():
     login_name = session.get('login_name', '')
@@ -2680,7 +2840,7 @@ def card():
         if user['kaohao'] in hidden_users:
             continue
         if privacy_settings.get(user['kaohao'], False):
-            if user['kaohao'] == login_kaohao or login_kaohao == "10000000003":
+            if user['kaohao'] == login_kaohao or is_super_admin():
                 filtered_user_data.append(user)
             else:
                 continue
@@ -3171,7 +3331,6 @@ def news():
     <div class="news-title">每周新闻分类</div>
     <button class="news-btn" onclick="location.href='{{ url_for('news_formal') }}'">《每周新闻》正式刊</button>
     <button class="news-btn" onclick="location.href='{{ url_for('news_rule') }}'">《每周新闻》条例</button>
-    <button class="news-btn" onclick="location.href='{{ url_for('news_informal') }}'">《每周新闻》非正式刊</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
@@ -3909,87 +4068,9 @@ def news_rule():
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
 
-@app.route('/news_informal')
-@login_required
-def news_informal():
-    dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
-    dark_mode_css = get_dark_mode_css(dark_mode)
-    return render_template_string('''
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
-    <link href="{{ bootstrap_css }}" rel="stylesheet">
-    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
-    <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
-        body {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 60px 20px 30px;
-            position: relative;
-            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
-        }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-        .back-arrow {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
-            touch-action: manipulation;
-        }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
-        .title {
-            font-size: 30px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
-        }
-        @media (max-width: 480px) {
-            .title {
-                font-size: 22px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
-        }
-    </style>
-    {{ dark_mode_css|safe }}
-</head>
-<body>
-    <a href="{{ url_for('news') }}" class="back-arrow">←</a>
-    <div class="title">暂没有提供《每周新闻》非正式刊的想法</div>
-</body>
-</html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
-
 @app.route('/xian')
 @login_required
+@require_perm(2)
 def xian():
     dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
     dark_mode_css = get_dark_mode_css(dark_mode)
@@ -4131,7 +4212,7 @@ def xian():
     <button class="xian-btn ls" onclick="window.open('https://example.com/', '_blank')">历史网站</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
     <button class="xian-btn bilibili" onclick="window.open('https://www.bilibili.com/', '_blank')">bilibili小约翰可汗</button>
-    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页十中，啊不，时钟</button>
+    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页时钟</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
@@ -4810,7 +4891,6 @@ def user():
                     {% if not is_public %}
                     <div class="sidebar-item" onclick="location.href='{{ url_for('change_pwd') }}'">修改密码</div>
                     {% endif %}
-                    <div class="sidebar-item" onclick="location.href='{{ url_for('upload_page') }}'">文件上传</div>
                     <div class="sidebar-item" onclick="location.href='{{ url_for('settings') }}'">设置</div>
                 </div>
             </div>
@@ -4832,11 +4912,12 @@ def user():
 # ====================== 文件上传/反馈页面 ======================
 @app.route('/upload')
 @login_required
+@require_perm(3)
 def upload_page():
     login_kaohao = session.get('login_kaohao', '')
     login_name = session.get('login_name', '')
     now = datetime.now()
-    is_admin = (login_kaohao in op_list)
+    is_admin = can_access_admin()
     
     feed_html = ""
     if feedback_list:
@@ -5229,6 +5310,7 @@ def upload_page():
 
 @app.route('/do_upload', methods=['POST'])
 @login_required
+@require_perm(3)
 def do_upload():
     if 'file' not in request.files:
         return redirect(url_for('upload_page', toast='err'))
@@ -5273,6 +5355,7 @@ def do_upload():
 
 @app.route('/do_feedback', methods=['POST'])
 @login_required
+@require_perm(3)
 def do_feedback():
     global next_feedback_id
     content = request.form.get("feed_content", "").strip()
@@ -5299,10 +5382,11 @@ def do_feedback():
 
 @app.route('/del_feed/<int:fid>', methods=['POST'])
 @login_required
+@require_perm(3)
 def del_feed(fid):
     current_kaohao = session.get('login_kaohao', '')
     current_name = session.get("login_name", "")
-    is_admin = current_kaohao in op_list
+    is_admin = can_access_admin()
     target = None
     for item in feedback_list:
         if item['id'] == fid:
@@ -5319,6 +5403,7 @@ def del_feed(fid):
 # 保留旧 /feedback 兼容（重定向到上传页）
 @app.route('/feedback')
 @login_required
+@require_perm(3)
 def feedback():
     return redirect(url_for('upload_page'))
 
@@ -5648,6 +5733,7 @@ def do_register():
 
 @app.route('/txzp')
 @login_required
+@require_perm(3)
 def txzp():
     dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
     dark_mode_css = get_dark_mode_css(dark_mode)
@@ -5908,8 +5994,19 @@ def home():
     login_kaohao = session.get('login_kaohao', '')
     is_teacher = session.get('is_teacher', False)
     is_public = session.get('public_account', False)
-    show_admin = login_kaohao in op_list
-    can_history_admin = (login_kaohao == '10000000003') or (is_teacher and session.get('teacher_subject', '') == '历史')
+    perm_active = perm_system_active()
+    if perm_active:
+        perm = current_permission()
+        perm_name = PERM_LEVEL_NAMES.get(perm, '一权限')
+        show_admin = perm >= 4
+        can_history_admin = perm >= 5
+    else:
+        # 权限系统生效前按旧版规则：所有登录用户可使用普通功能，不显示权限徽标与锁定按钮
+        perm = 3
+        perm_name = ''
+        show_admin = legacy_admin()
+        can_history_admin = legacy_history_admin()
+    show_icp = can_see_icp()
     if is_public:
         welcome_msg = "您登录的是公共账号"
     else:
@@ -6052,6 +6149,64 @@ def home():
             display: inline-block;
             margin-left: 10px;
         }
+        .perm-badge {
+            display: inline-block;
+            padding: 5px 16px;
+            border-radius: 20px;
+            background: #eef2ff;
+            color: #1a3b8c;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: -8px;
+        }
+        .menu-btn.locked {
+            background: #8a9bb8;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        .perm-mask {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 99999;
+        }
+        .perm-mask.show { display: flex; }
+        .perm-dialog {
+            background: #fff;
+            border-radius: 16px;
+            max-width: 340px;
+            width: 100%;
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: 0 14px 44px rgba(0,0,0,0.25);
+        }
+        .perm-dialog h3 {
+            margin: 0 0 10px;
+            font-size: 19px;
+            font-weight: 700;
+            color: #e74c3c;
+        }
+        .perm-dialog p {
+            margin: 0 0 20px;
+            font-size: 15px;
+            color: #333;
+            line-height: 1.7;
+        }
+        .perm-dialog button {
+            width: 100%;
+            height: 44px;
+            border: none;
+            border-radius: 10px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .perm-dialog button:active { transform: scale(0.97); }
         @media (max-width: 480px) {
             .navbar-custom {
                 padding: 10px 15px;
@@ -6099,27 +6254,56 @@ def home():
             <span class="public-badge">公共账号</span>
             {% endif %}
         </div>
+        {% if perm_active %}<div class="perm-badge">当前权限：{{ perm_name }}</div>{% endif %}
         <button class="menu-btn" onclick="location.href='{{ url_for('news') }}'">《每周新闻》</button>
+        {% if perm >= 3 %}
         <button class="menu-btn" onclick="location.href='{{ url_for('card') }}'">师生档案</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('txzp') }}'">同学照片</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件上传</button>
+        {% else %}
+        <button class="menu-btn locked" onclick="showNoPerm()">师生档案 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">同学照片 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">文件上传 🔒</button>
+        {% endif %}
+        {% if perm >= 2 %}
         <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('xian') }}'">闲得慌</button>
+        {% else %}
+        <button class="menu-btn locked" onclick="showNoPerm()">软件下载 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">闲得慌 🔒</button>
+        {% endif %}
         {% if can_history_admin %}
         <button class="menu-btn" onclick="location.href='{{ url_for('history_admin') }}'">历史背诵 · 数据管理</button>
         {% endif %}
         <button class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
     </div>
+    {% if show_icp %}
     <div class="footer-custom">
         粤ICP备00000000号 &nbsp;|&nbsp; <a href="http://beian.miit.gov.cn" target="_blank">http://beian.miit.gov.cn</a>
     </div>
+    {% endif %}
+    <div class="perm-mask" id="permMask" onclick="if(event.target===this)hideNoPerm()">
+        <div class="perm-dialog">
+            <h3>无权限</h3>
+            <p>无权限，请联系管理员获取权限</p>
+            <button type="button" onclick="hideNoPerm()">我知道了</button>
+        </div>
+    </div>
+    <script>
+        function showNoPerm() {
+            document.getElementById('permMask').classList.add('show');
+        }
+        function hideNoPerm() {
+            document.getElementById('permMask').classList.remove('show');
+        }
+    </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp)
 
 # ====================== 历史背诵 · 教师数据管理（站内） ======================
-_HISTORY_DB_BASE = os.environ.get("HISTORY_DB_BASE", "https://your-history-app.example.com/.cloud/database/rest")
-_HISTORY_DB_KEY = os.environ.get("HISTORY_DB_KEY", "your-publishable-key")
+_HISTORY_DB_BASE = os.environ.get("HISTORY_DB_BASE", "https://example.com/.cloud/database/rest")
+_HISTORY_DB_KEY = os.environ.get("HISTORY_DB_KEY", "")
 _HISTORY_MAX_STUDENT = 51
 
 
@@ -6190,10 +6374,8 @@ def _history_parse_no(raw):
 
 
 def _history_teacher_only():
-    kaohao = session.get('login_kaohao', '')
-    if kaohao == '10000000003':  # 3 号学生（历史课代表）
-        return True
-    return bool(session.get('logged_in') and session.get('is_teacher') and session.get('teacher_subject') == '历史')
+    """历史网站管理：五权限及以上可访问（生效前按旧规则：3 号同学或历史老师）。"""
+    return can_history_admin()
 
 
 _HISTORY_ADMIN_HTML = '''
@@ -6368,7 +6550,7 @@ _HISTORY_ADMIN_HTML = '''
 @login_required
 def history_admin():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     msg = request.args.get('msg', '')
     err = request.args.get('err', '')
     rank, attempts = [], []
@@ -6389,7 +6571,7 @@ def history_admin():
 @login_required
 def history_admin_add():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     no = _history_parse_no(request.form.get('no'))
     if no is None:
         return redirect(url_for('history_admin', err='学号需在 1~51 之间'))
@@ -6409,7 +6591,7 @@ def history_admin_add():
 @login_required
 def history_admin_update():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     no = _history_parse_no(request.form.get('no'))
     if no is None:
         return redirect(url_for('history_admin', err='学号无效'))
@@ -6434,7 +6616,7 @@ def history_admin_update():
 @login_required
 def history_admin_delete():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     no = _history_parse_no(request.form.get('no'))
     if no is None:
         return redirect(url_for('history_admin', err='学号无效'))
@@ -6449,7 +6631,7 @@ def history_admin_delete():
 @login_required
 def history_admin_clear():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     try:
         _history_db("DELETE", "/scores?student_no=gte.0")
         _history_db("DELETE", "/attempts?id=gte.0")
@@ -6462,7 +6644,7 @@ def history_admin_clear():
 @login_required
 def history_admin_export():
     if not _history_teacher_only():
-        return redirect(url_for('home'))
+        return render_no_perm()
     import csv as _csv
     import io as _io
     from flask import Response
@@ -6485,10 +6667,9 @@ def history_admin_export():
 @login_required
 def admin():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        # 无权限只做拒绝访问，不再把账号加入封禁列表
-        return redirect(url_for('home'))
-    is_dong = kaohao == "10000000003"
+    if not can_access_admin():
+        return render_no_perm()
+    can_manage_perm = is_super_admin()
     dark_mode = get_user_dark_mode(kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -6594,22 +6775,21 @@ def admin():
     <div class="btn-group-custom">
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_password') }}'">密码管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ban') }}'">封禁管理</button>
-        {% if is_dong %}
-        <button class="admin-btn" onclick="location.href='{{ url_for('admin_op') }}'">管理人员</button>
+        {% if can_manage_perm %}
+        <button class="admin-btn" onclick="location.href='{{ url_for('admin_op') }}'">权限管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ip') }}'">IP管理</button>
         {% endif %}
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, is_dong=is_dong, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, can_manage_perm=can_manage_perm, dark_mode_css=dark_mode_css)
 
 @app.route('/admin/ip')
 @login_required
 def admin_ip():
     kaohao = session.get('login_kaohao', '')
-    if kaohao != "10000000003":
-        # 仅超级管理员可访问；无权限不封禁，直接回管理页
-        return redirect(url_for('admin'))
+    if not is_super_admin():
+        return render_no_perm()
     load_ip_ban_list()
     ip_list_html = ""
     if ip_ban_list:
@@ -6794,18 +6974,16 @@ def admin_ip():
 @app.route('/admin/unban_ip/<ip>')
 @login_required
 def admin_unban_ip(ip):
-    kaohao = session.get('login_kaohao', '')
-    if kaohao != "10000000003":
-        return redirect(url_for('admin'))
+    if not is_super_admin():
+        return render_no_perm()
     unban_ip(ip)
     return redirect(url_for('admin_ip'))
 
 @app.route('/admin/add_ip', methods=['POST'])
 @login_required
 def admin_add_ip():
-    kaohao = session.get('login_kaohao', '')
-    if kaohao != "10000000003":
-        return redirect(url_for('admin'))
+    if not is_super_admin():
+        return render_no_perm()
     ip_text = request.form.get('ip_addresses', '').strip()
     if ip_text:
         ips = [ip.strip() for ip in ip_text.split('\n') if ip.strip()]
@@ -6816,9 +6994,8 @@ def admin_add_ip():
 @login_required
 def noalladmin():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        # 无权限只做拒绝访问，不再把账号加入封禁列表
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     dark_mode = get_user_dark_mode(kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -6932,15 +7109,52 @@ def noalladmin():
 @app.route('/admin/op')
 @login_required
 def admin_op():
-    kaohao = session.get('login_kaohao', '')
-    if kaohao != "10000000003":
-        # 仅超级管理员可访问；无权限不封禁，直接回管理页
-        return redirect(url_for('admin'))
-    op_html = ""
+    if not is_super_admin():
+        return render_no_perm()
+    saved = request.args.get('saved', '')
+    me = session.get('login_kaohao', '')
+    perm_active = perm_system_active()
+
+    def _row(key, name, sub):
+        lvl = get_permission(key)
+        fixed = (key == FIXED_SUPER_KEY)
+        if fixed:
+            right = '<span class="perm-fixed">六权限（固定，不可更改）</span>'
+        elif key == me:
+            right = ('<span class="perm-fixed self">' + PERM_LEVEL_NAMES.get(lvl, '一权限') +
+                     '（不可修改自己的权限）</span>')
+        else:
+            opts = ''.join(
+                '<option value="%d"%s>%s</option>' % (
+                    v, ' selected' if v == lvl else '', PERM_LEVEL_NAMES.get(v, str(v)))
+                for v in range(1, 7)
+            )
+            right = '<select name="perm_%s" class="perm-select">%s</select>' % (key, opts)
+        name_html = html_escape(name)
+        if fixed:
+            name_html += ' <span class="tag-fixed">不可更改</span>'
+        return ('<div class="perm-row">'
+                '<div class="perm-info"><div class="perm-name">%s</div>'
+                '<div class="perm-sub">%s</div></div>'
+                '<div class="perm-right">%s</div></div>') % (name_html, html_escape(sub), right)
+
+    student_rows = []
     for idx, user in enumerate(user_data, 1):
-        if user['kaohao'] in op_list:
-            op_html += f"<p>账号{idx}：{user['name']}（{user['kaohao']}）</p>"
-    dark_mode = get_user_dark_mode(kaohao)
+        student_rows.append(_row(user['kaohao'], user['name'],
+                                  '学生 %d 号 · %s' % (idx, user['kaohao'])))
+    teacher_rows = []
+    for t in teacher_data:
+        if not t['name']:
+            continue
+        key = 'teacher_' + t['name']
+        teacher_rows.append(_row(key, t['name'], '老师 · ' + (t['subject'] or '未知科目')))
+
+    legend = ''.join(
+        '<div class="legend-item"><b>%s</b><span>%s</span></div>' % (
+            PERM_LEVEL_NAMES[v], html_escape(PERM_LEVEL_DESCS[v]))
+        for v in range(1, 7)
+    )
+    dark_mode = get_user_dark_mode(me)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
 <!DOCTYPE html>
@@ -6952,13 +7166,10 @@ def admin_op():
     <link href="{{ bootstrap_css }}" rel="stylesheet">
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
     <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { -webkit-tap-highlight-color: transparent; }
         body {
             min-height: 100vh;
-            padding: 20px 15px;
-            position: relative;
+            padding: 70px 16px 50px;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
             background-size: 400% 400%;
@@ -6978,215 +7189,219 @@ def admin_op():
             cursor: pointer;
             padding: 6px 12px;
             border-radius: 8px;
-            transition: 0.2s;
             text-decoration: none;
             touch-action: manipulation;
         }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
-        .main-box {
-            padding: 15px 10px;
-        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .wrap { max-width: 820px; margin: 0 auto; }
+        .page-head { text-align: center; margin-bottom: 20px; }
         .page-title {
-            text-align: center;
-            color: #1a3b8c;
-            margin-bottom: 20px;
+            font-size: 30px;
             font-weight: bold;
-            font-size: 24px;
+            color: #1a3b8c;
+            margin: 0 0 6px;
         }
-        .check-group {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
+        .page-sub { font-size: 14px; color: #667; line-height: 1.7; }
+        .legend {
+            background: rgba(255,255,255,0.85);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+        }
+        .legend-item {
+            display: flex;
             gap: 10px;
-            margin-bottom: 25px;
+            font-size: 13.5px;
+            color: #333;
+            padding: 4px 0;
+            line-height: 1.6;
         }
-        .check-item {
+        .legend-item b {
+            flex-shrink: 0;
+            min-width: 56px;
+            color: #1a3b8c;
+        }
+        .card {
+            background: rgba(255,255,255,0.92);
+            border-radius: 16px;
+            padding: 8px 18px 14px;
+            margin-bottom: 18px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.07);
+        }
+        .card-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #1a3b8c;
+            padding: 14px 0 8px;
+            border-bottom: 1px solid #e3e9f5;
+        }
+        .perm-row {
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #edf1f8;
+        }
+        .perm-row:last-child { border-bottom: none; }
+        .perm-name { font-size: 15.5px; font-weight: 600; color: #26324d; }
+        .perm-sub { font-size: 12.5px; color: #8892a6; margin-top: 2px; word-break: break-all; }
+        .perm-right { flex-shrink: 0; }
+        .perm-select {
+            height: 36px;
+            padding: 0 10px;
+            border-radius: 9px;
+            border: 1px solid #c9d4e8;
+            background: #fff;
+            color: #26324d;
             font-size: 14px;
-        }
-        .check-item input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            margin-right: 5px;
+            outline: none;
             cursor: pointer;
-            touch-action: manipulation;
         }
-        .btn-wrap {
+        .perm-select:focus { border-color: #1a3b8c; }
+        .perm-fixed { font-size: 13px; color: #8a94a8; }
+        .perm-fixed.self { color: #a06a00; }
+        .tag-fixed {
+            display: inline-block;
+            margin-left: 4px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #1a3b8c;
+            font-size: 11.5px;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+        .save-bar {
+            position: sticky;
+            bottom: 12px;
             text-align: center;
-            position: relative;
-            margin-top: 10px;
+            padding: 10px;
         }
-        .select-btns {
-            display: flex;
-            justify-content: center;
-            gap: 8px;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-        }
-        .select-btns .btn-sm {
-            padding: 6px 14px;
-            font-size: 13px;
-        }
-        .operate-btn {
-            width: 140px;
-            height: 42px;
-            margin: 6px;
-            font-size: 15px;
-            background: #1a3b8c;
-            color: white;
+        .save-btn {
+            width: 100%;
+            max-width: 320px;
+            height: 50px;
             border: none;
-            border-radius: 8px;
+            border-radius: 14px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 17px;
+            font-weight: 700;
             cursor: pointer;
+            box-shadow: 0 8px 20px rgba(26,59,140,0.28);
             touch-action: manipulation;
         }
-        .operate-btn:active {
-            transform: scale(0.97);
-        }
-        .sidebar {
-            background: #333;
-            color: white;
-            padding: 20px;
-            border-radius: 12px;
-            margin-top: 20px;
-        }
-        .sidebar h3 {
+        .save-btn:active { transform: scale(0.98); }
+        .toast-warn {
+            margin: 0 auto 16px;
+            max-width: 560px;
+            background: #fff3cd;
+            color: #7a5200;
+            border: 1px solid #ffe08a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.7;
             text-align: center;
-            margin-bottom: 15px;
-            border-bottom: 1px solid #666;
-            padding-bottom: 10px;
-            font-size: 18px;
         }
-        .sidebar p {
-            font-size: 14px;
-            margin-bottom: 4px;
-        }
-        @media (min-width: 768px) {
-            .check-group {
-                grid-template-columns: repeat(10, 1fr);
-            }
+        .toast-ok {
+            margin: 0 auto 16px;
+            max-width: 420px;
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            border-radius: 10px;
+            padding: 11px 14px;
+            text-align: center;
+            font-size: 14.5px;
+            font-weight: 600;
         }
         @media (max-width: 480px) {
-            .check-group {
-                grid-template-columns: repeat(4, 1fr);
-                gap: 8px;
-            }
-            .check-item {
-                font-size: 12px;
-            }
-            .check-item input[type="checkbox"] {
-                width: 16px;
-                height: 16px;
-            }
-            .page-title {
-                font-size: 20px;
-            }
-            .operate-btn {
-                width: 120px;
-                height: 38px;
-                font-size: 13px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
+            .page-title { font-size: 23px; }
+            .back-arrow { font-size: 24px; top: 12px; left: 12px; padding: 4px 10px; }
+            .card { padding: 6px 12px 12px; }
+            .perm-name { font-size: 14.5px; }
+            .perm-sub { font-size: 11.5px; }
+            .perm-select { height: 34px; font-size: 13px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
     <a href="{{ url_for('admin') }}" class="back-arrow">←</a>
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-md-9 main-box">
-                <h2 class="page-title">选择管理</h2>
-                <form id="operateForm" method="post">
-                    <div class="check-group">
-                        {% for i in range(1, (user_data|length) + 1) %}
-                        {% set idx = i - 1 %}
-                        {% set disabled = 'disabled' if idx == 2 else '' %}
-                        <div class="check-item">
-                            <input type="checkbox" name="acc_id" value="{{ i }}" id="acc{{ i }}" {{ disabled }}>
-                            <label for="acc{{ i }}">{{ i }}</label>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    <div class="btn-wrap">
-                        <div class="select-btns">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="selectAll()">全选</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="reverseSelect()">反选</button>
-                        </div>
-                        <div>
-                            <button type="submit" formaction="{{ url_for('do_give_op') }}" class="operate-btn">给予OP</button>
-                            <button type="submit" formaction="{{ url_for('do_revoke_op') }}" class="operate-btn">取消OP</button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-            <div class="col-md-3">
-                <div class="sidebar">
-                    <h3>管理人员列表</h3>
-                    {{ op_html|safe if op_html else "<p style='text-align:center;color:#aaa;'>暂无管理人员</p>" }}
-                </div>
-            </div>
+    <div class="wrap">
+        <div class="page-head">
+            <div class="page-title">权限管理</div>
+            <div class="page-sub">仅六权限可见 · 可修改其他人的权限等级；3号同学3号同学固定六权限，不可更改</div>
         </div>
+        {% if not perm_active %}
+        <div class="toast-warn">权限系统将于 2027年1月1日 00:00（北京时间）生效，当前保存的设置将在生效后开始执行。</div>
+        {% endif %}
+        {% if saved == '1' %}
+        <div class="toast-ok">权限已保存</div>
+        {% endif %}
+        <div class="legend">{{ legend|safe }}</div>
+        <form method="post" action="{{ url_for('do_set_perm') }}">
+            <div class="card">
+                <div class="card-title">学生账号（{{ student_rows|length }}）</div>
+                {{ student_rows|safe }}
+            </div>
+            <div class="card">
+                <div class="card-title">老师账号（{{ teacher_rows|length }}）</div>
+                {{ teacher_rows|safe }}
+            </div>
+            <div class="save-bar">
+                <button type="submit" class="save-btn">保存权限</button>
+            </div>
+        </form>
     </div>
-    <script>
-        function selectAll(){
-            document.querySelectorAll('input[name="acc_id"]:not([disabled])').forEach(cb => cb.checked = true);
-        }
-        function reverseSelect(){
-            document.querySelectorAll('input[name="acc_id"]:not([disabled])').forEach(cb => cb.checked = !cb.checked);
-        }
-    </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, user_data=user_data, op_html=op_html, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css,
+     student_rows=''.join(student_rows), teacher_rows=''.join(teacher_rows),
+     legend=legend, saved=saved, perm_active=perm_active)
 
-@app.route('/do_give_op', methods=['POST'])
-@login_required
-def do_give_op():
-    if session.get('login_kaohao') != "10000000003":
-        return redirect(url_for('home'))
-    selected = request.form.getlist('acc_id')
-    for num in selected:
-        idx = int(num) - 1
-        if 0 <= idx < len(user_data):
-            if idx == 2:
-                continue
-            kh = user_data[idx]['kaohao']
-            if kh not in op_list:
-                op_list.append(kh)
-                append_state_event('op', kaohao=kh, value=True)
-    return redirect(url_for('admin_op'))
 
-@app.route('/do_revoke_op', methods=['POST'])
+@app.route('/do_set_perm', methods=['POST'])
 @login_required
-def do_revoke_op():
-    if session.get('login_kaohao') != "10000000003":
-        return redirect(url_for('home'))
-    selected = request.form.getlist('acc_id')
-    for num in selected:
-        idx = int(num) - 1
-        if 0 <= idx < len(user_data):
-            if idx == 2:
-                continue
-            kh = user_data[idx]['kaohao']
-            if kh in op_list:
-                op_list.remove(kh)
-                append_state_event('op', kaohao=kh, value=False)
-    return redirect(url_for('admin_op'))
+def do_set_perm():
+    if not is_super_admin():
+        return render_no_perm()
+    me = session.get('login_kaohao', '')
+    valid_keys = {u['kaohao'] for u in user_data}
+    valid_keys |= {'teacher_' + t['name'] for t in teacher_data if t['name']}
+    changed = 0
+    for field, raw in request.form.items():
+        if not field.startswith('perm_'):
+            continue
+        key = field[5:]
+        if key not in valid_keys:
+            continue
+        # 3号同学3号同学不可被任何人更改；六权限也不能修改自己的权限
+        if key == FIXED_SUPER_KEY or key == me:
+            continue
+        try:
+            lvl = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if not (1 <= lvl <= 6):
+            continue
+        if get_permission(key) == lvl:
+            continue
+        user_permissions[key] = lvl
+        append_state_event('perm', key=key, value=lvl)
+        changed += 1
+    return redirect(url_for('admin_op', saved='1' if changed else '0'))
+
 
 @app.route('/admin/ban')
 @login_required
 def admin_ban():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        # 无权限只做拒绝访问，不再把账号加入封禁列表
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     ban_html = ""
     for idx, user in enumerate(user_data, 1):
         if user['kaohao'] in ban_list:
@@ -7417,9 +7632,8 @@ def admin_ban():
 @login_required
 def admin_password():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        # 无权限只做拒绝访问，不再把账号加入封禁列表
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     current_kaohao = session.get('login_kaohao', '')
     dark_mode = get_user_dark_mode(kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
@@ -7827,12 +8041,13 @@ def admin_password():
 @login_required
 def get_all_user_passwords():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        return jsonify({'success': False, 'message': '无权限'})
+    if not can_access_admin():
+        return jsonify({'success': False, 'message': '无权限，请联系管理员获取权限'})
+    me_super = is_super_admin()
     students = []
     for idx, user in enumerate(user_data, 1):
-        if kaohao != "10000000003":
-            if user['kaohao'] in op_list and user['kaohao'] != kaohao:
+        if not me_super:
+            if admin_key(user['kaohao']) and user['kaohao'] != kaohao:
                 continue
         password = user.get('password', '')
         if password == '':
@@ -7858,8 +8073,9 @@ def get_all_user_passwords():
 @login_required
 def get_user_password():
     kaohao = session.get('login_kaohao', '')
-    if kaohao not in op_list:
-        return jsonify({'success': False, 'message': '无权限'})
+    if not can_access_admin():
+        return jsonify({'success': False, 'message': '无权限，请联系管理员获取权限'})
+    me_super = is_super_admin()
     user_id = request.form.get('user_id', type=int)
     if not user_id or user_id < 1 or user_id > len(user_data):
         return jsonify({'success': False, 'message': '无效的账号序号'})
@@ -7867,8 +8083,8 @@ def get_user_password():
     if idx >= len(user_data):
         return jsonify({'success': False, 'message': '用户不存在'})
     user = user_data[idx]
-    if kaohao != "10000000003":
-        if user['kaohao'] in op_list and user['kaohao'] != kaohao:
+    if not me_super:
+        if admin_key(user['kaohao']) and user['kaohao'] != kaohao:
             return jsonify({'success': False, 'message': '无权限查看其他管理员的密码'})
     password = user.get('password', '')
     if password == '':
@@ -7882,8 +8098,8 @@ def get_user_password():
 @app.route('/do_ban', methods=['POST'])
 @login_required
 def do_ban():
-    if session.get('login_kaohao') not in op_list:
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     selected = request.form.getlist('acc_id')
     current_kaohao = session.get('login_kaohao', '')
     for num in selected:
@@ -7894,6 +8110,9 @@ def do_ban():
             kh = user_data[idx]['kaohao']
             if kh == current_kaohao:
                 continue
+            # 低权限不能封禁同级或更高权限的账号（3号固定六权限除外；权限系统生效前按旧规则）
+            if perm_system_active() and current_kaohao != FIXED_SUPER_KEY and get_permission(kh) >= current_permission():
+                continue
             if kh not in ban_list:
                 ban_list.append(kh)
                 append_state_event('ban', kaohao=kh, value=True)
@@ -7902,8 +8121,8 @@ def do_ban():
 @app.route('/do_unban', methods=['POST'])
 @login_required
 def do_unban():
-    if session.get('login_kaohao') not in op_list:
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     selected = request.form.getlist('acc_id')
     for num in selected:
         idx = int(num) - 1
@@ -7919,8 +8138,8 @@ def do_unban():
 @app.route('/do_reset_pwd', methods=['POST'])
 @login_required
 def do_reset_pwd():
-    if session.get('login_kaohao') not in op_list:
-        return redirect(url_for('home'))
+    if not can_access_admin():
+        return render_no_perm()
     selected = request.form.getlist('acc_id')
     current_kaohao = session.get('login_kaohao', '')
     new_pwd = request.form.get('new_pwd', '').strip()
@@ -8014,6 +8233,9 @@ def do_reset_pwd():
                 continue
             kh = user_data[idx]['kaohao']
             if kh == current_kaohao:
+                continue
+            # 低权限不能重置同级或更高权限账号的密码（3号固定六权限除外；权限系统生效前按旧规则）
+            if perm_system_active() and current_kaohao != FIXED_SUPER_KEY and get_permission(kh) >= current_permission():
                 continue
             user_data[idx]['password'] = new_pwd
             append_state_event('user_pwd', kaohao=kh, password=new_pwd)
