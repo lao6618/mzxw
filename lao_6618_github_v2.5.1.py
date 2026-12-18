@@ -2,6 +2,7 @@ from flask import Flask, render_template_string, request, redirect, url_for, ses
 from datetime import datetime, timedelta, timezone
 from html import escape as html_escape
 import os
+import re
 import time
 import json
 import logging
@@ -14,6 +15,11 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 app = Flask(__name__)
 # 限制整个请求体大小（略大于单个文件上限，给 multipart 头留空间）
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
+
+# ====================== 客户端版本信息（打开客户端时检测更新用） ======================
+CLIENT_WINDOWS_VERSION = '2.2.0'
+CLIENT_ANDROID_VERSION = '1.1.0'
+CLIENT_WINDOWS_NOTES = '· 新增：托盘菜单可「打开登录信息」「检测更新」\n· 启动画面：已保存登录信息时随机展示一张同学照片（每次不同）\n· 优化：修复已知问题，提升使用体验'
 
 # ====================== 全局 UI 增强 ======================
 # 统一注入：View Transitions、按钮 95% 按压回弹、输入框错误抖动、图片拉幕动画。
@@ -240,6 +246,72 @@ _REMEMBER_SCRIPT = """
 </script>
 """
 
+# ====================== 安卓客户端网页内更新提示 ======================
+# 老版本安卓 App 本身没有内置更新检测：这里按 UA（WeeklyNewsApp/x.y）识别，
+# 版本低于 CLIENT_ANDROID_VERSION 时在页面底部弹更新卡片，点「立即更新」下载新版 APK。
+def _client_ver_tuple(text):
+    parts = []
+    for piece in str(text or '').strip().lstrip('vV').split('.'):
+        digits = ''
+        for ch in piece:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        parts.append(int(digits or 0))
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def _build_android_update_html(current_ver):
+    latest = CLIENT_ANDROID_VERSION
+    apk_url = '/static/mzxw_app.apk?v=' + latest
+    title = '发现新版本 v%s' % latest
+    sub = '当前版本 v%s · 每周新闻' % current_ver
+    desc = '新版安装包下载完成后，请先卸载旧版，再安装新版。账号和网站数据都在服务器上，不受影响。'
+    js = (
+        '(function(){var box=document.getElementById("mzxw-android-update");if(!box)return;'
+        'try{if(sessionStorage.getItem("mzxw_android_update_later")==="' + latest + '"){box.parentNode&&box.parentNode.removeChild(box);return;}}catch(e){}'
+        'var later=document.getElementById("mzxw-android-update-later");'
+        'var go=document.getElementById("mzxw-android-update-go");'
+        'if(later)later.onclick=function(){try{sessionStorage.setItem("mzxw_android_update_later","' + latest + '");}catch(e){}'
+        'box.parentNode&&box.parentNode.removeChild(box);};'
+        'if(go)go.onclick=function(){try{var btns=document.getElementById("mzxw-android-update-btns");'
+        'if(btns)btns.innerHTML="<div style=\\"flex:1;text-align:center;font-size:13px;color:#1a3b8c;padding:10px 0;\\">正在下载新版安装包…下载完成后请先卸载旧版再安装</div>";'
+        '}catch(e){}try{location.href="' + apk_url + '";}catch(e){}};})();'
+    )
+    return (
+        '<div id="mzxw-android-update" style="position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483000;'
+        'max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:16px 16px 14px;'
+        'box-shadow:0 10px 34px rgba(15,35,70,.28);font-family:\'Microsoft YaHei\',system-ui,-apple-system,sans-serif;color:#1f2937;">'
+        '<div style="font-size:17px;font-weight:700;margin-bottom:4px;">' + title + '</div>'
+        '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">' + sub + '</div>'
+        '<div style="font-size:13px;line-height:1.65;color:#374151;margin-bottom:12px;">' + desc + '</div>'
+        '<div id="mzxw-android-update-btns" style="display:flex;gap:10px;">'
+        '<button id="mzxw-android-update-later" type="button" style="flex:1;height:42px;border:0;border-radius:10px;'
+        'background:#f1f3f7;color:#4b5563;font-size:14px;cursor:pointer;">稍后再说</button>'
+        '<button id="mzxw-android-update-go" type="button" style="flex:1.4;height:42px;border:0;border-radius:10px;'
+        'background:#1a3b8c;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">立即更新</button>'
+        '</div>'
+        '<script>' + js + '</script>'
+        '</div>'
+    )
+
+
+def _android_update_snippet():
+    ua = request.headers.get('User-Agent', '') or ''
+    m = re.search(r'WeeklyNewsApp/(\d+(?:\.\d+)*)', ua)
+    if not m:
+        return ''
+    try:
+        if _client_ver_tuple(m.group(1)) >= _client_ver_tuple(CLIENT_ANDROID_VERSION):
+            return ''
+    except Exception:
+        return ''
+    return _build_android_update_html(m.group(1))
+
+
 @app.after_request
 def add_global_ui(response):
     if request.method == 'HEAD' or response.status_code != 200:
@@ -247,16 +319,20 @@ def add_global_ui(response):
     if response.mimetype != 'text/html' or response.direct_passthrough:
         return response
     html = response.get_data(as_text=True)
-    if 'id="dsh-global-ui"' in html:
-        return response
     changed = False
-    if '</head>' in html:
-        html = html.replace('</head>', _GLOBAL_UI_STYLE + '</head>', 1)
-        changed = True
-    if '</body>' in html:
-        html = html.replace('</body>',
-                            _build_auth_script() + _REMEMBER_SCRIPT + _GLOBAL_UI_SCRIPT + '</body>', 1)
-        changed = True
+    if 'id="dsh-global-ui"' not in html:
+        if '</head>' in html:
+            html = html.replace('</head>', _GLOBAL_UI_STYLE + '</head>', 1)
+            changed = True
+        if '</body>' in html:
+            html = html.replace('</body>',
+                                _build_auth_script() + _REMEMBER_SCRIPT + _GLOBAL_UI_SCRIPT + '</body>', 1)
+            changed = True
+    if 'id="mzxw-android-update"' not in html and '</body>' in html:
+        snippet = _android_update_snippet()
+        if snippet:
+            html = html.replace('</body>', snippet + '</body>', 1)
+            changed = True
     if changed:
         response.set_data(html)
     return response
@@ -323,6 +399,85 @@ _access_log_handler.setFormatter(logging.Formatter(
     datefmt='%Y-%m-%d %H:%M:%S',
 ))
 logging.basicConfig(level=logging.INFO, handlers=[_access_log_handler])
+# Werkzeug/Flask 自带的英文日志转到 server.log（stderr），不混进中文 access.log
+_werkzeug_logger = logging.getLogger('werkzeug')
+_werkzeug_logger.propagate = False
+if not _werkzeug_logger.handlers:
+    _werkzeug_logger.addHandler(logging.StreamHandler())
+
+# 访问日志中文映射：路径 → 中文页面/操作名
+_ACCESS_LOG_ROUTE_NAMES = {
+    '/': '网站入口',
+    '/login_page': '学生登录页',
+    '/login_page_teacher': '老师登录页',
+    '/register_page_teacher': '老师注册页',
+    '/do_register_teacher': '老师注册',
+    '/do_login_teacher': '老师登录',
+    '/do_login': '学生登录',
+    '/restore_login': '恢复登录',
+    '/ban': '封禁提示页',
+    '/lao_6618': '公共账号登录',
+    '/mzxw': '《每周新闻》观看须知',
+    '/mzxw_download/windows.exe': '下载 Windows 客户端',
+    '/mzxw_download': '软件下载',
+    '/card': '师生档案',
+    '/news': '《每周新闻》',
+    '/news_formal': '《每周新闻》正式刊',
+    '/news_rule': '《每周新闻》条例',
+    '/xian': '闲得慌',
+    '/change_pwd': '修改密码',
+    '/do_modify_pwd': '提交修改密码',
+    '/user': '个人中心',
+    '/upload': '文件上传',
+    '/do_upload': '上传文件',
+    '/do_feedback': '提交意见反馈',
+    '/feedback': '意见反馈',
+    '/settings': '设置',
+    '/do_settings': '保存设置',
+    '/logout': '退出登录',
+    '/register': '学生注册页',
+    '/do_register': '学生注册',
+    '/txzp': '同学照片',
+    '/home': '首页',
+    '/history_admin': '历史背诵·数据管理',
+    '/history_admin/add': '历史背诵·新增记录',
+    '/history_admin/update': '历史背诵·修改记录',
+    '/history_admin/delete': '历史背诵·删除记录',
+    '/history_admin/clear': '历史背诵·清空记录',
+    '/history_admin/export.csv': '历史背诵·导出数据',
+    '/admin': '管理员控制台',
+    '/noalladmin': '管理员控制台',
+    '/admin/ip': 'IP管理',
+    '/admin/add_ip': 'IP管理·添加封禁',
+    '/admin/op': '权限管理',
+    '/do_set_perm': '权限管理·保存权限',
+    '/admin/ban': '封禁管理',
+    '/admin/password': '密码管理',
+    '/get_all_user_passwords': '密码管理·获取全部密码',
+    '/get_user_password': '密码管理·获取单个密码',
+    '/do_ban': '封禁管理·封禁账号',
+    '/do_unban': '封禁管理·解除封禁',
+    '/do_reset_pwd': '密码管理·重置密码',
+    '/refresh_captcha': '刷新验证码',
+    '/api/client_version': '客户端版本检测',
+    '/verify_captcha': '验证验证码',
+}
+_ACCESS_LOG_METHOD_NAMES = {
+    'GET': '访问', 'POST': '提交', 'PUT': '修改', 'PATCH': '修改', 'DELETE': '删除',
+}
+
+def _access_log_desc(method, path):
+    action = _ACCESS_LOG_METHOD_NAMES.get(method, '请求')
+    page = _ACCESS_LOG_ROUTE_NAMES.get(path)
+    if page:
+        return f"{action} {page}"
+    if path.startswith('/static/'):
+        return '访问 静态资源'
+    if path.startswith('/del_feed/'):
+        return '删除意见反馈'
+    if path.startswith('/admin/unban_ip/'):
+        return 'IP管理·解除封禁'
+    return f"{action} 未知页面（{path}）"
 
 @app.before_request
 def log_request():
@@ -331,7 +486,8 @@ def log_request():
     ip = request.remote_addr
     username = session.get('login_name', '未登录')
     kaohao = session.get('login_kaohao', '')
-    log_msg = f"[{ip}] {username}({kaohao}) - {method} {path}"
+    who = f"{username}({kaohao})" if kaohao else username
+    log_msg = f"[{ip}] {who} - {_access_log_desc(method, path)}"
     logging.info(log_msg)
 # ====================== 日志中间件结束 ======================
 
@@ -631,7 +787,7 @@ PERM_LEVEL_DESCS = {
     5: '历史网站管理',
     6: '最高权限：全部功能 + 权限管理 + 显示备案号',
 }
-# 3号同学3号同学固定为六权限，任何人不可以更改他的权限
+# 3号同学固定为六权限，任何人不可以更改他的权限
 FIXED_SUPER_KEY = '10000000003'
 FIXED_SUPER_NAME = '3号同学'
 # key 为学生考号或 'teacher_姓名'；未记录者默认一权限
@@ -824,6 +980,23 @@ def append_state_event(event_type, **fields):
     except Exception as e:
         logging.error(f"[状态] 写入 log.txt 失败: {e}")
 
+def _parse_iso_datetime(s):
+    """兼容旧版 Python（3.6 无 datetime.fromisoformat）解析 ISO 时间。"""
+    if not s:
+        return datetime.now()
+    try:
+        return datetime.fromisoformat(s)
+    except AttributeError:
+        for fmt in ('%Y-%m-%dT%H:%M:%S.%f', '%Y-%m-%dT%H:%M:%S'):
+            try:
+                return datetime.strptime(s, fmt)
+            except ValueError:
+                pass
+    except ValueError:
+        pass
+    return datetime.now()
+
+
 def load_state_log():
     """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈。"""
     global next_feedback_id
@@ -889,7 +1062,7 @@ def load_state_log():
                                 'id': fid,
                                 'name': event.get('name', ''),
                                 'content': event.get('content', ''),
-                                'time': datetime.fromisoformat(event['time']) if event.get('time') else datetime.now(),
+                                'time': _parse_iso_datetime(event.get('time')),
                             })
                             next_feedback_id = max(next_feedback_id, fid + 1)
                     elif etype == 'feedback_del':
@@ -1129,7 +1302,8 @@ def check_ban():
         '/do_login', '/do_register', '/do_register_teacher',
         '/login_page_teacher', '/do_login_teacher',
         '/static', '/refresh_captcha', '/verify_captcha',
-        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/restore_login'
+        '/lao_6618', '/mzxw', '/ban', '/favicon.ico', '/logout', '/restore_login',
+        '/api/client_version'
     ]
     if not perm_system_active():
         # 权限系统生效前：与旧版一致，未登录也可以访问下载页
@@ -2314,6 +2488,27 @@ def mzxw():
 
 _FILE_HASH_CACHE = {}
 
+
+@app.route('/api/client_version')
+def api_client_version():
+    """客户端启动时调用：返回 Windows / 安卓最新版本号与下载地址。"""
+    resp = jsonify({
+        'windows': {
+            'version': CLIENT_WINDOWS_VERSION,
+            'download_url': 'https://lao6618.cn/mzxw_download/windows.exe',
+            'page_url': 'https://lao6618.cn/mzxw_download',
+            'notes': CLIENT_WINDOWS_NOTES,
+        },
+        'android': {
+            'version': CLIENT_ANDROID_VERSION,
+            'download_url': 'https://lao6618.cn/static/mzxw_app.apk',
+            'page_url': 'https://lao6618.cn/mzxw_download',
+        },
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
 @app.route('/mzxw_download/windows.exe')
 @require_perm(2)
 def mzxw_download_windows():
@@ -2614,7 +2809,7 @@ def mzxw_download():
                  onerror="this.src='/static/mzxw_2.png'">
             <div>
                 <h1>下载每周新闻客户端</h1>
-                <p class="meta">版本 2.0.0（Windows）/ 1.0.1（安卓）· 更新于 {{ last_updated }}</p>
+                <p class="meta">版本 {{ win_ver }}（Windows）/ {{ android_ver }}（安卓）· 更新于 {{ last_updated }}</p>
             </div>
         </section>
 
@@ -2819,7 +3014,8 @@ def mzxw_download():
 </html>
 ''', last_updated=last_updated, apk_size=apk_size, exe_size=exe_size,
      apk_sha=apk_sha, exe_sha=exe_sha,
-     apk_exists=apk_exists, exe_exists=exe_exists, can_see_icp=can_see_icp())
+     apk_exists=apk_exists, exe_exists=exe_exists, can_see_icp=can_see_icp(),
+     win_ver=CLIENT_WINDOWS_VERSION, android_ver=CLIENT_ANDROID_VERSION)
 
 
 def public_account_captcha_required(f):
@@ -4212,6 +4408,7 @@ def xian():
     <button class="xian-btn ls" onclick="window.open('https://example.com/', '_blank')">历史网站</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
     <button class="xian-btn bilibili" onclick="window.open('https://www.bilibili.com/', '_blank')">bilibili小约翰可汗</button>
+    <button class="xian-btn bilibili" onclick="window.open('https://www.example.com/', '_blank')">小约翰可汗知识库</button>
     <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页时钟</button>
 </body>
 </html>
@@ -7334,7 +7531,7 @@ def admin_op():
     <div class="wrap">
         <div class="page-head">
             <div class="page-title">权限管理</div>
-            <div class="page-sub">仅六权限可见 · 可修改其他人的权限等级；3号同学3号同学固定六权限，不可更改</div>
+            <div class="page-sub">仅六权限可见 · 可修改其他人的权限等级；3号同学固定六权限，不可更改</div>
         </div>
         {% if not perm_active %}
         <div class="toast-warn">权限系统将于 2027年1月1日 00:00（北京时间）生效，当前保存的设置将在生效后开始执行。</div>
@@ -7379,7 +7576,7 @@ def do_set_perm():
         key = field[5:]
         if key not in valid_keys:
             continue
-        # 3号同学3号同学不可被任何人更改；六权限也不能修改自己的权限
+        # 3号同学不可被任何人更改；六权限也不能修改自己的权限
         if key == FIXED_SUPER_KEY or key == me:
             continue
         try:
