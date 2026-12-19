@@ -8,6 +8,7 @@ import json
 import logging
 import threading
 import uuid
+import urllib.request
 from functools import wraps
 from werkzeug.utils import secure_filename
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -79,6 +80,17 @@ input[type="submit"]:active, input[type="button"]:active {
 /* 全局返回箭头统一为橙色（覆盖各页内联的蓝色） */
 .back-arrow, .side-back, .back, a[aria-label="返回"], .topbar a:first-child { color: #e67e22 !important; }
 
+/* 全局返回箭头固定在视口左上角，不随页面上下滚动而移动
+   （客户端下载页的返回箭头在 sticky 顶栏内，已随顶栏固定） */
+.back-arrow {
+    position: fixed !important;
+    top: 12px !important;
+    left: 12px !important;
+    z-index: 9999 !important;
+}
+/* 个人中心页原右上角的重复返回箭头隐藏，统一使用左上角固定箭头 */
+.side-back { display: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root), ::view-transition-new(root),
     .img-box img, .shake { animation: none; }
@@ -140,8 +152,14 @@ _GLOBAL_UI_SCRIPT = '''
             el.classList.add('shake');
         })(inputs[i]);
     }
+    var keepNext = null;
+    try { keepNext = new URLSearchParams(window.location.search).get('next'); } catch (e) { keepNext = null; }
     if (window.history && history.replaceState) {
-        history.replaceState({}, '', window.location.pathname);
+        if (keepNext) {
+            history.replaceState({}, '', window.location.pathname + '?next=' + encodeURIComponent(keepNext));
+        } else {
+            history.replaceState({}, '', window.location.pathname);
+        }
     }
 })();
 /* 全局返回箭头：点击时优先返回历史页，无历史页则回 /home */
@@ -237,7 +255,7 @@ _REMEMBER_SCRIPT = """
         return r.json().catch(function () { return { ok: false }; });
     }).then(function (data) {
         if (data && data.ok) {
-            location.replace(auth.home_url || '/home');
+            location.replace(auth.next_url || auth.home_url || '/home');
         } else {
             clearToken();
         }
@@ -383,6 +401,7 @@ def _build_auth_script():
         'home_url': url_for('home'),
         'logout_url': url_for('logout'),
         'path': request.path,
+        'next_url': _safe_next_url(request.args.get('next')),
         'login_paths': ['/', '/login_page', '/login_page_teacher',
                         '/register', '/register_page_teacher'],
     }
@@ -428,7 +447,9 @@ _ACCESS_LOG_ROUTE_NAMES = {
     '/change_pwd': '修改密码',
     '/do_modify_pwd': '提交修改密码',
     '/user': '个人中心',
-    '/upload': '文件上传',
+    '/update_log': '更新日志',
+    '/update_log/action': '更新日志·管理操作',
+    '/upload': '文件与反馈',
     '/do_upload': '上传文件',
     '/do_feedback': '提交意见反馈',
     '/feedback': '意见反馈',
@@ -782,7 +803,7 @@ PERM_LEVEL_NAMES = {
 PERM_LEVEL_DESCS = {
     1: '首页、设置、个人中心',
     2: '每周新闻下载、闲得慌',
-    3: '文件上传、同学照片、师生档案',
+    3: '文件与反馈、同学照片、师生档案',
     4: '原普通管理权限（密码管理、封禁管理）',
     5: '历史网站管理',
     6: '最高权限：全部功能 + 权限管理 + 显示备案号',
@@ -998,8 +1019,8 @@ def _parse_iso_datetime(s):
 
 
 def load_state_log():
-    """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈。"""
-    global next_feedback_id
+    """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈、更新日志。"""
+    global next_feedback_id, next_update_log_id, update_github_enabled
     if not os.path.exists(STATE_LOG_PATH):
         return
     applied = 0
@@ -1068,6 +1089,38 @@ def load_state_log():
                     elif etype == 'feedback_del':
                         fid = int(event.get('id', 0))
                         feedback_list[:] = [x for x in feedback_list if x.get('id') != fid]
+                    elif etype == 'update_add':
+                        uid = int(event.get('id', 0))
+                        if uid > 0:
+                            update_logs.append({
+                                'id': uid,
+                                'version': event.get('version', ''),
+                                'title': event.get('title', ''),
+                                'content': event.get('content', ''),
+                                'time': event.get('time', ''),
+                                'author': event.get('author', ''),
+                            })
+                            next_update_log_id = max(next_update_log_id, uid + 1)
+                    elif etype == 'update_edit':
+                        uid = int(event.get('id', 0))
+                        for item in update_logs:
+                            if item.get('id') == uid:
+                                for fld in ('version', 'title', 'content', 'time', 'author'):
+                                    if fld in event:
+                                        item[fld] = event.get(fld) or ''
+                                break
+                    elif etype == 'update_del':
+                        uid = int(event.get('id', 0))
+                        update_logs[:] = [x for x in update_logs if x.get('id') != uid]
+                    elif etype == 'update_clear':
+                        update_logs[:] = []
+                    elif etype == 'update_cfg':
+                        if 'github_enabled' in event:
+                            update_github_enabled = bool(event.get('github_enabled'))
+                    elif etype == 'update_seen':
+                        kh = event.get('kaohao')
+                        if kh:
+                            update_seen[kh] = event.get('version_key', '')
                     else:
                         continue
                     applied += 1
@@ -1096,6 +1149,144 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
+# ====================== 更新日志（V2.5.2） ======================
+GITHUB_RELEASES_REPO = 'lao6618/mzxw'
+GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
+GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
+update_logs = []            # 五、六权限手动写入的更新日志
+next_update_log_id = 1
+update_github_enabled = True   # 没有手动日志时，是否自动读取 GitHub 最新 Release
+update_seen = {}            # {考号: 已看过弹窗的版本 key}
+_gh_update_cache = {'ts': 0.0, 'fail_ts': 0.0, 'data': None, 'error': ''}
+_UPDATE_CACHE_SECONDS = 30 * 60
+_UPDATE_FAIL_CACHE_SECONDS = 60
+
+
+def clean_update_content(text):
+    """把 GitHub Release 的 Markdown 文本转成适合直接阅读的纯文本。"""
+    if not text:
+        return ''
+    out = []
+    for raw_line in str(text).replace('\r\n', '\n').replace('\r', '\n').split('\n'):
+        line = raw_line.strip()
+        if not line:
+            if out and out[-1] != '':
+                out.append('')
+            continue
+        line = re.sub(r'^#{1,6}\s*', '', line)
+        line = re.sub(r'^[-*]\s+', '· ', line)
+        line = line.replace('**', '').replace('__', '')
+        line = re.sub(r'`([^`]*)`', r'\1', line)
+        out.append(line.rstrip())
+    while out and out[-1] == '':
+        out.pop()
+    return '\n'.join(out)
+
+
+def fetch_github_latest_release(force=False):
+    """读取 GitHub 仓库最新 Release（没有 Release 时退回最新 tag），带内存缓存。
+    返回 (info, error)：info 可能来自过期缓存；error 为空表示本次刷新成功。
+    """
+    now = time.time()
+    cache = _gh_update_cache
+    if not force:
+        if cache['data'] is not None and now - cache['ts'] < _UPDATE_CACHE_SECONDS:
+            return cache['data'], ''
+        if cache['error'] and now - cache['fail_ts'] < _UPDATE_FAIL_CACHE_SECONDS:
+            return cache['data'], cache['error']
+    headers = {'User-Agent': 'MZXW-Website', 'Accept': 'application/vnd.github+json'}
+    info = None
+    err = ''
+    try:
+        req = urllib.request.Request(GITHUB_LATEST_RELEASE_API, headers=headers)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw_body = resp.read().decode('utf-8', 'replace')
+        data = json.loads(raw_body)
+        tag = str(data.get('tag_name') or '').strip()
+        if tag:
+            info = {
+                'version': tag,
+                'title': str(data.get('name') or tag).strip(),
+                'content': str(data.get('body') or '').strip(),
+                'time': str(data.get('published_at') or '')[:10],
+                'url': str(data.get('html_url') or ('https://github.com/%s/releases' % GITHUB_RELEASES_REPO)),
+            }
+    except Exception as e:
+        err = str(e)
+        logging.warning('[更新日志] 读取 GitHub 最新 Release 失败: %s' % e)
+    if info is None:
+        try:
+            req = urllib.request.Request(GITHUB_TAGS_API, headers=headers)
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                raw_body = resp.read().decode('utf-8', 'replace')
+            tags = json.loads(raw_body)
+            if isinstance(tags, list) and tags:
+                tag = str(tags[0].get('name') or '').strip()
+                if tag:
+                    info = {
+                        'version': tag,
+                        'title': tag,
+                        'content': '',
+                        'time': '',
+                        'url': 'https://github.com/%s/releases' % GITHUB_RELEASES_REPO,
+                    }
+        except Exception as e:
+            err = err or str(e)
+            logging.warning('[更新日志] 读取 GitHub tags 失败: %s' % e)
+    if info is not None:
+        cache['data'] = info
+        cache['ts'] = time.time()
+        cache['error'] = ''
+        return info, ''
+    cache['error'] = err or 'fetch failed'
+    cache['fail_ts'] = time.time()
+    logging.warning('[更新日志] GitHub 读取失败，沿用缓存: %s' % (err or 'fetch failed'))
+    return cache['data'], cache['error']
+
+
+def get_effective_update_log(force_github=False):
+    """当前生效的更新日志：有手动写入就取最新一条，否则按需读取 GitHub 最新发布。"""
+    if update_logs:
+        item = max(update_logs, key=lambda x: x.get('id', 0))
+        d = dict(item)
+        d['source'] = 'manual'
+        d['key'] = 'manual:%s:%s' % (item.get('id'), item.get('version', ''))
+        return d
+    if not update_github_enabled:
+        return None
+    gh, _err = fetch_github_latest_release(force=force_github)
+    if not gh:
+        return None
+    version = str(gh.get('version') or '').strip()
+    d = {
+        'version': version,
+        'title': str(gh.get('title') or version).strip(),
+        'content': clean_update_content(gh.get('content') or '') or '暂无详细更新说明',
+        'time': str(gh.get('time') or '').strip(),
+        'url': str(gh.get('url') or '').strip(),
+        'source': 'github',
+    }
+    d['key'] = 'github:%s' % version
+    return d
+
+
+def _safe_next_url(target):
+    """只允许站内相对路径，防止登录后跳转被利用做外站跳转；登录/登出页本身不允许回跳。"""
+    raw = (target or '').strip()
+    if not raw or not raw.startswith('/') or raw.startswith('//'):
+        return ''
+    if '\\' in raw or '\r' in raw or '\n' in raw:
+        return ''
+    path_only = raw.split('?', 1)[0]
+    blocked = ('/login_page', '/login_page_teacher', '/do_login', '/do_login_teacher',
+               '/logout', '/restore_login', '/register', '/do_register',
+               '/register_page_teacher', '/do_register_teacher')
+    for b in blocked:
+        if path_only == b or path_only.startswith(b + '/'):
+            return ''
+    return raw
+
+
 load_state_log()
 write_state_snapshot()
 
@@ -1104,8 +1295,8 @@ UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'txt',
                       'pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'}
-#文件大小限制
-MAX_UPLOAD_SIZE = 767 * 1024
+# 文件大小限制：1MB
+MAX_UPLOAD_SIZE = 1024 * 1024
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -1315,7 +1506,8 @@ def check_ban():
             is_allowed = True
             break
     if 'logged_in' not in session and not is_allowed:
-        return redirect(url_for('login_page'))
+        target = request.path + (('?' + request.query_string.decode('utf-8', 'ignore')) if request.query_string else '')
+        return redirect(url_for('login_page', next=target))
     ip = get_client_ip()
     if is_ip_banned(ip):
         return render_template_string("""
@@ -1655,6 +1847,8 @@ def login_page():
     if 'logged_in' in session:
         dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
     dark_mode_css = get_dark_mode_css(dark_mode)
+    next_url = _safe_next_url(request.args.get('next'))
+    teacher_login_href = url_for('login_page_teacher', next=next_url) if next_url else url_for('login_page_teacher')
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -1799,6 +1993,7 @@ def login_page():
         <div class="login-title">登录</div>
         <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
         <form action="{{ url_for('do_login') }}" method="post" id="loginForm">
+            <input type="hidden" name="next" value="{{ next_url }}">
             <div class="mb-3">
                 <input type="text" class="form-control" name="kaohao" placeholder="请输入考号" required inputmode="numeric">
             </div>
@@ -1816,11 +2011,11 @@ def login_page():
                 <button type="submit" class="btn-submit" id="loginBtn">确认登陆</button>
             </div>
         </form>
-        <span class="teacher-link" onclick="location.href='{{ url_for('login_page_teacher') }}'">我是老师🧑‍🏫要登录？</span>
+        <span class="teacher-link" onclick="location.href='{{ teacher_login_href }}'">我是老师🧑‍🏫要登录？</span>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css, next_url=next_url, teacher_login_href=teacher_login_href)
 
 @app.route('/login_page_teacher')
 def login_page_teacher():
@@ -1851,6 +2046,8 @@ def login_page_teacher():
     if 'logged_in' in session:
         dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
     dark_mode_css = get_dark_mode_css(dark_mode)
+    next_url = _safe_next_url(request.args.get('next'))
+    student_login_href = url_for('login_page', next=next_url) if next_url else url_for('login_page')
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -1993,11 +2190,12 @@ def login_page_teacher():
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('login_page') }}" class="back-arrow">←</a>
+    <a href="{{ student_login_href }}" class="back-arrow">←</a>
     <div class="login-card">
         <div class="login-title">老师登录</div>
         <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
         <form action="{{ url_for('do_login_teacher') }}" method="post" id="loginForm">
+            <input type="hidden" name="next" value="{{ next_url }}">
             <div class="mb-3">
                 <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
             </div>
@@ -2013,11 +2211,11 @@ def login_page_teacher():
             </div>
             <button type="submit" class="btn-submit">确认登陆</button>
         </form>
-        <span class="back-link" onclick="location.href='{{ url_for('login_page') }}'">学生登录</span>
+        <span class="back-link" onclick="location.href='{{ student_login_href }}'">学生登录</span>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css, next_url=next_url, student_login_href=student_login_href)
 
 @app.route('/register_page_teacher')
 def register_page_teacher():
@@ -2038,6 +2236,8 @@ def do_login_teacher():
         return render_modal('访问被拒绝', '您的IP已被封禁！请联系管理员处理。', color='#e74c3c', back_url='/')
 
     _cleanup_login_records()
+    next_url = _safe_next_url(request.form.get('next'))
+    login_back = url_for('login_page_teacher', next=next_url) if next_url else '/login_page_teacher'
     name = (request.form.get('name') or '').strip()
     subject = (request.form.get('subject') or '').strip()
     password = request.form.get('password') or ''
@@ -2046,7 +2246,7 @@ def do_login_teacher():
     lock_wait = get_login_lock_remaining(key)
     if lock_wait > 0:
         return render_modal('登录已锁定', f'登录尝试次数过多，请 {lock_wait} 秒后再试。',
-                            color='#e74c3c', back_url='/login_page_teacher')
+                            color='#e74c3c', back_url=login_back)
 
     found = any(t['name'] == name and t['subject'] == subject for t in teacher_data)
     stored = teacher_passwords.get(name)
@@ -2060,8 +2260,8 @@ def do_login_teacher():
         lock_wait = get_login_lock_remaining(key)
         if lock_wait > 0:
             return render_modal('登录已锁定', f'登录尝试次数过多，请 {lock_wait} 秒后再试。',
-                                color='#e74c3c', back_url='/login_page_teacher')
-        return redirect(url_for('login_page_teacher', error='teacher_bad'))
+                                color='#e74c3c', back_url=login_back)
+        return redirect(url_for('login_page_teacher', error='teacher_bad', next=next_url or None))
 
     clear_login_failures(key)
     session.clear()
@@ -2070,7 +2270,7 @@ def do_login_teacher():
     session['logged_in'] = True
     session['is_teacher'] = True
     session['teacher_subject'] = subject
-    return redirect(url_for('home'))
+    return redirect(next_url or url_for('home'))
 
 
 @app.route('/do_login', methods=['POST'])
@@ -2080,6 +2280,8 @@ def do_login():
         return render_modal('访问被拒绝', '您的IP已被封禁！请联系管理员处理。', color='#e74c3c', back_url='/')
 
     _cleanup_login_records()
+    next_url = _safe_next_url(request.form.get('next'))
+    login_back = url_for('login_page', next=next_url) if next_url else '/login_page'
     kaohao = (request.form.get('kaohao') or '').strip()
     password = request.form.get('password') or ''
     name = (request.form.get('name') or '').strip()
@@ -2088,7 +2290,7 @@ def do_login():
     lock_wait = get_login_lock_remaining(key)
     if lock_wait > 0:
         return render_modal('登录已锁定', f'登录尝试次数过多，请 {lock_wait} 秒后再试。',
-                            color='#e74c3c', back_url='/login_page')
+                            color='#e74c3c', back_url=login_back)
 
     if kaohao in ban_list:
         return redirect(url_for('ban_page'))
@@ -2113,14 +2315,14 @@ def do_login():
         session['is_teacher'] = False
         if kaohao not in privacy_settings:
             privacy_settings[kaohao] = False
-        return redirect(url_for('home'))
+        return redirect(next_url or url_for('home'))
 
     register_login_failure(key)
     lock_wait = get_login_lock_remaining(key)
     if lock_wait > 0:
         return render_modal('登录已锁定', f'登录尝试次数过多，请 {lock_wait} 秒后再试。',
-                            color='#e74c3c', back_url='/login_page')
-    return redirect(url_for('login_page', error='bad'))
+                            color='#e74c3c', back_url=login_back)
+    return redirect(url_for('login_page', error='bad', next=next_url or None))
 
 
 @app.route('/restore_login', methods=['POST'])
@@ -2263,7 +2465,8 @@ def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'logged_in' not in session:
-            return redirect(url_for('login_page'))
+            target = request.path + (('?' + request.query_string.decode('utf-8', 'ignore')) if request.query_string else '')
+            return redirect(url_for('login_page', next=target))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -5039,6 +5242,19 @@ def user():
             color: #155724;
             border: 1px solid #c3e6cb;
         }
+        .uc-changelog-btn {
+            margin-top: 18px;
+            display: inline-block;
+            padding: 12px 34px;
+            background: #1a3b8c;
+            color: #fff;
+            border-radius: 10px;
+            font-size: 16px;
+            text-decoration: none;
+            transition: 0.2s;
+            touch-action: manipulation;
+        }
+        .uc-changelog-btn:active { transform: scale(0.97); }
         @media (max-width: 480px) {
             .sidebar {
                 min-height: 150px;
@@ -5099,12 +5315,328 @@ def user():
                     当前档案状态：{{ '🔒 已隐藏' if is_hidden else '👀 公开' }}
                 </div>
                 {% endif %}
+                <a href="{{ url_for('changelog') }}" class="uc-changelog-btn">更新日志</a>
             </div>
         </div>
     </div>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, dark_mode_css=dark_mode_css)
+
+# ====================== 更新日志页面（V2.5.2） ======================
+@app.route('/update_log')
+@login_required
+def changelog():
+    login_kaohao = session.get('login_kaohao', '')
+    perm = current_permission()
+    is_manager = perm >= 5
+    latest = get_effective_update_log()
+    history = sorted(update_logs, key=lambda x: x.get('id', 0), reverse=True)
+    msg_map = {
+        'added': '已保存新的更新日志',
+        'edited': '已修改更新日志',
+        'deleted': '已删除该条更新日志',
+        'cleared': '已清空手动写入的更新日志',
+        'toggled_on': '已开始读取 GitHub 上的更新日志',
+        'toggled_off': '已停止读取 GitHub 上的更新日志',
+        'refreshed': '已刷新 GitHub 最新发布',
+        'refreshed_stale': '刷新失败，当前显示的是上次缓存的内容',
+        'refreshed_fail': '读取 GitHub 最新发布失败，请稍后重试',
+        'imported': '已把 GitHub 最新发布导入为手动更新日志',
+        'import_fail': '导入失败：没有读取到 GitHub 最新发布',
+        'invalid': '请填写更新内容后再保存',
+    }
+    msg_text = msg_map.get(request.args.get('msg', ''), '')
+    dark_mode = get_user_dark_mode(login_kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>更新日志 - 每周新闻</title>
+    <link href="{{ bootstrap_css }}" rel="stylesheet">
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            padding: 70px 15px 40px;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .back-arrow {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 28px;
+            color: #1a3b8c;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            text-decoration: none;
+            touch-action: manipulation;
+        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .cl-wrap { max-width: 760px; margin: 0 auto; }
+        .cl-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 26px 22px;
+            box-shadow: 0 10px 36px rgba(0,0,0,0.1);
+        }
+        .cl-title { font-size: 26px; color: #1a3b8c; margin: 0 0 16px; text-align: center; font-weight: 700; }
+        .cl-msg { background: #e8f4ea; color: #1e6b33; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; text-align: center; }
+        .cl-latest { border: 1px solid #dbe6ff; background: #f7faff; border-radius: 12px; padding: 16px 16px 14px; margin-bottom: 18px; }
+        .cl-latest-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .cl-latest-tag { font-size: 12px; font-weight: 700; color: #1a3b8c; background: #eef2ff; padding: 3px 10px; border-radius: 999px; }
+        .cl-source { font-size: 12px; color: #6b7280; }
+        .cl-latest h2 { font-size: 19px; color: #1a3b8c; margin: 0 0 4px; word-break: break-all; }
+        .cl-sub { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
+        .cl-content { font-size: 14px; color: #333; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+        .cl-content.small { font-size: 13px; color: #444; margin-top: 6px; }
+        .cl-empty { background: #f5f5f5; color: #777; border-radius: 10px; padding: 18px; text-align: center; font-size: 14px; margin-bottom: 16px; }
+        .cl-admin { background: #fffaf0; border: 1px solid #ffe0b2; border-radius: 12px; padding: 14px 14px 12px; margin-bottom: 18px; }
+        .cl-admin-head { font-size: 15px; font-weight: 700; color: #b45309; margin-bottom: 10px; }
+        .cl-admin-head span { font-size: 12px; font-weight: 400; color: #9a7b5a; }
+        .cl-admin-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #555; margin-bottom: 10px; }
+        .cl-admin-row b.on { color: #1e8e3e; }
+        .cl-admin-row b.off { color: #c0392b; }
+        .cl-btn { border: none; border-radius: 8px; padding: 8px 14px; background: #1a3b8c; color: #fff; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; touch-action: manipulation; }
+        .cl-btn.ghost { background: #eef2ff; color: #1a3b8c; }
+        .cl-btn.danger { background: #e74c3c; }
+        .cl-btn.small { padding: 6px 11px; font-size: 12px; }
+        .cl-btn:active { transform: scale(0.96); }
+        details.cl-add, details.cl-edit { margin-top: 10px; }
+        details.cl-add summary, details.cl-edit summary { cursor: pointer; color: #1a3b8c; font-size: 14px; font-weight: 600; padding: 4px 0; }
+        .cl-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .cl-form .row2 { display: flex; gap: 10px; flex-wrap: wrap; }
+        .cl-form .row2 label { flex: 1; min-width: 180px; }
+        .cl-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #555; }
+        .cl-form input, .cl-form textarea { border: 1px solid #cfd8e8; border-radius: 8px; padding: 9px 10px; font-size: 14px; font-family: inherit; outline: none; background: #fff; color: #222; width: 100%; box-sizing: border-box; }
+        .cl-form input:focus, .cl-form textarea:focus { border-color: #1a3b8c; box-shadow: 0 0 0 2px rgba(26,59,140,0.12); }
+        .cl-history h3 { font-size: 15px; color: #333; margin: 0 0 8px; }
+        .cl-item { border: 1px solid #e5e9f2; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fbfcff; }
+        .cl-item-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #1a3b8c; }
+        .cl-item-head span { font-size: 12px; color: #888; font-weight: 400; }
+        .cl-item-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: flex-start; }
+        .cl-inline { display: inline; margin: 0; }
+        @media (max-width: 520px) {
+            body { padding: 64px 10px 30px; }
+            .cl-card { padding: 20px 14px; }
+            .cl-title { font-size: 22px; }
+            .cl-item-head { flex-direction: column; gap: 2px; }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('user') }}" class="back-arrow">←</a>
+    <div class="cl-wrap">
+        <div class="cl-card">
+            <h1 class="cl-title">更新日志</h1>
+            {% if msg_text %}<div class="cl-msg">{{ msg_text }}</div>{% endif %}
+
+            {% if latest %}
+            <div class="cl-latest">
+                <div class="cl-latest-head">
+                    <span class="cl-latest-tag">最近一次更新提示</span>
+                    <span class="cl-source">{{ '手动写入' if latest.source == 'manual' else 'GitHub 最新发布' }}</span>
+                </div>
+                <h2>{% if latest.version %}发现新版本 {{ latest.version }}{% else %}{{ latest.title or '更新提示' }}{% endif %}</h2>
+                {% if latest.version and (latest.title or latest.time) %}
+                <div class="cl-sub">{{ latest.title }}{% if latest.time %} · {{ latest.time }}{% endif %}</div>
+                {% elif latest.time %}
+                <div class="cl-sub">{{ latest.time }}</div>
+                {% endif %}
+                <div class="cl-content">{{ latest.content or '暂无详细更新说明' }}</div>
+                {% if latest.source == 'github' and latest.url %}
+                <div style="margin-top:10px;"><a class="cl-btn ghost small" href="{{ latest.url }}" target="_blank" rel="noopener">在 GitHub 查看本次发布 →</a></div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="cl-empty">暂无更新日志{% if not update_github_enabled %}（GitHub 自动读取已停止，且没有手动写入的日志）{% endif %}</div>
+            {% endif %}
+
+            {% if is_manager %}
+            <div class="cl-admin">
+                <div class="cl-admin-head">管理操作 <span>（仅五、六权限可见）</span></div>
+                <div class="cl-admin-row">
+                    <span>GitHub 自动读取：<b class="{{ 'on' if update_github_enabled else 'off' }}">{{ '已开启' if update_github_enabled else '已停止' }}</b></span>
+                    <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}">
+                        <input type="hidden" name="act" value="toggle_github">
+                        <button type="submit" class="cl-btn small">{{ '停止读取 GitHub' if update_github_enabled else '开始读取 GitHub' }}</button>
+                    </form>
+                    <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}">
+                        <input type="hidden" name="act" value="refresh_github">
+                        <button type="submit" class="cl-btn ghost small">刷新 GitHub 最新发布</button>
+                    </form>
+                    <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}">
+                        <input type="hidden" name="act" value="import_github">
+                        <button type="submit" class="cl-btn ghost small">导入 GitHub 最新为手动日志</button>
+                    </form>
+                </div>
+                <details class="cl-add" {% if not update_logs %}open{% endif %}>
+                    <summary>＋ 增加更新日志</summary>
+                    <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
+                        <input type="hidden" name="act" value="add">
+                        <div class="row2">
+                            <label>版本号（如 V2.5.2）<input type="text" name="version" placeholder="V2.5.2"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.2 更新提示"></label>
+                        </div>
+                        <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
+                        <div><button type="submit" class="cl-btn">保存更新日志</button></div>
+                    </form>
+                </details>
+            </div>
+            {% endif %}
+
+            {% if history %}
+            <div class="cl-history">
+                <h3>手动写入的更新日志（{{ history|length }} 条，新的在前）</h3>
+                {% for e in history %}
+                <div class="cl-item">
+                    <div class="cl-item-head">
+                        <b>{{ e.title or ('更新日志 ' ~ e.version) }}</b>
+                        <span>{% if e.version %}{{ e.version }} · {% endif %}{{ e.time }}{% if e.author %} · {{ e.author }}{% endif %}</span>
+                    </div>
+                    <div class="cl-content small">{{ e.content }}</div>
+                    {% if is_manager %}
+                    <div class="cl-item-actions">
+                        <details class="cl-edit">
+                            <summary>修改这条</summary>
+                            <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
+                                <input type="hidden" name="act" value="edit">
+                                <input type="hidden" name="id" value="{{ e.id }}">
+                                <div class="row2">
+                                    <label>版本号<input type="text" name="version" value="{{ e.version }}"></label>
+                                    <label>标题<input type="text" name="title" value="{{ e.title }}"></label>
+                                </div>
+                                <label>更新内容<textarea name="content" rows="6" required>{{ e.content }}</textarea></label>
+                                <div><button type="submit" class="cl-btn small">保存修改</button></div>
+                            </form>
+                        </details>
+                        <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" onsubmit="return confirm('确定删除这条更新日志吗？');">
+                            <input type="hidden" name="act" value="delete">
+                            <input type="hidden" name="id" value="{{ e.id }}">
+                            <button type="submit" class="cl-btn danger small">删除</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% if is_manager %}
+                <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" onsubmit="return confirm('确定清空所有手动写入的更新日志吗？');">
+                    <input type="hidden" name="act" value="clear">
+                    <button type="submit" class="cl-btn danger small">清空全部手动日志</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, is_manager=is_manager, latest=latest,
+       history=history, update_github_enabled=update_github_enabled, msg_text=msg_text,
+       dark_mode_css=dark_mode_css)
+
+
+@app.route('/update_log/action', methods=['POST'])
+def changelog_action():
+    if 'logged_in' not in session:
+        return redirect(url_for('login_page'))
+    if current_permission() < 5:
+        return render_no_perm()
+    global next_update_log_id, update_github_enabled
+    act = (request.form.get('act') or '').strip()
+    msg = 'invalid'
+    if act == 'add':
+        version = (request.form.get('version') or '').strip()
+        title = (request.form.get('title') or '').strip()
+        content = (request.form.get('content') or '').strip()
+        if content:
+            if not title:
+                title = ('更新日志 ' + version).strip() if version else '更新日志'
+            uid = next_update_log_id
+            next_update_log_id += 1
+            entry = {
+                'id': uid, 'version': version, 'title': title, 'content': content,
+                'time': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                'author': session.get('login_name', ''),
+            }
+            update_logs.append(entry)
+            append_state_event('update_add', **entry)
+            msg = 'added'
+    elif act == 'edit':
+        try:
+            uid = int(request.form.get('id', '0'))
+        except (TypeError, ValueError):
+            uid = 0
+        target = next((x for x in update_logs if x.get('id') == uid), None)
+        version = (request.form.get('version') or '').strip()
+        title = (request.form.get('title') or '').strip()
+        content = (request.form.get('content') or '').strip()
+        if target is not None and content:
+            if not title:
+                title = ('更新日志 ' + version).strip() if version else '更新日志'
+            target['version'] = version
+            target['title'] = title
+            target['content'] = content
+            append_state_event('update_edit', id=uid, version=version, title=title, content=content)
+            msg = 'edited'
+    elif act == 'delete':
+        try:
+            uid = int(request.form.get('id', '0'))
+        except (TypeError, ValueError):
+            uid = 0
+        update_logs[:] = [x for x in update_logs if x.get('id') != uid]
+        append_state_event('update_del', id=uid)
+        msg = 'deleted'
+    elif act == 'clear':
+        update_logs[:] = []
+        append_state_event('update_clear')
+        msg = 'cleared'
+    elif act == 'toggle_github':
+        update_github_enabled = not update_github_enabled
+        append_state_event('update_cfg', github_enabled=update_github_enabled)
+        msg = 'toggled_on' if update_github_enabled else 'toggled_off'
+    elif act == 'refresh_github':
+        gh, err = fetch_github_latest_release(force=True)
+        if gh and not err:
+            msg = 'refreshed'
+        elif gh:
+            msg = 'refreshed_stale'
+        else:
+            msg = 'refreshed_fail'
+    elif act == 'import_github':
+        gh, err = fetch_github_latest_release(force=False)
+        if not gh:
+            msg = 'import_fail'
+        else:
+            version = str(gh.get('version') or '').strip()
+            title = str(gh.get('title') or '').strip() or (('更新日志 ' + version).strip() if version else '更新日志')
+            content = clean_update_content(gh.get('content') or '') or '（GitHub 该版本暂无更新说明）'
+            uid = next_update_log_id
+            next_update_log_id += 1
+            entry = {
+                'id': uid, 'version': version, 'title': title, 'content': content,
+                'time': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                'author': session.get('login_name', ''),
+            }
+            update_logs.append(entry)
+            append_state_event('update_add', **entry)
+            msg = 'imported'
+    return redirect(url_for('changelog', msg=msg))
+
 
 # ====================== 文件上传/反馈页面 ======================
 @app.route('/upload')
@@ -5113,6 +5645,7 @@ def user():
 def upload_page():
     login_kaohao = session.get('login_kaohao', '')
     login_name = session.get('login_name', '')
+    mode = 'feedback' if request.args.get('mode') == 'feedback' else 'upload'
     now = datetime.now()
     is_admin = can_access_admin()
     
@@ -5242,6 +5775,105 @@ def upload_page():
             touch-action: manipulation;
         }
         .btn-back:active { transform: scale(0.97); }
+        .drop-zone {
+            position: relative;
+            min-height: 220px;
+            border: 2px dashed #b8c6e6;
+            border-radius: 14px;
+            background: #f8fbff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color .2s, background .2s, transform .15s;
+            overflow: hidden;
+        }
+        .drop-zone:hover {
+            border-color: #1a3b8c;
+            background: #eef5ff;
+        }
+        .drop-zone.dragover {
+            border-color: #1a3b8c;
+            background: #e3efff;
+            transform: scale(1.01);
+        }
+        .drop-input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 2;
+        }
+        .drop-inner {
+            text-align: center;
+            padding: 24px 18px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .drop-icon {
+            font-size: 44px;
+            line-height: 1;
+            margin-bottom: 12px;
+        }
+        .drop-text {
+            font-size: 17px;
+            color: #1a3b8c;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .drop-hint {
+            font-size: 13px;
+            color: #777;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        .page-drop-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 9990;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(26,59,140,0.12);
+            -webkit-backdrop-filter: blur(2px);
+            backdrop-filter: blur(2px);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .18s ease, visibility .18s ease;
+        }
+        .page-drop-mask.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .page-drop-box {
+            width: 100%;
+            max-width: 460px;
+            padding: 34px 24px;
+            border: 2px dashed #1a3b8c;
+            border-radius: 18px;
+            background: rgba(255,255,255,0.96);
+            color: #1a3b8c;
+            text-align: center;
+            box-shadow: 0 18px 50px rgba(26,59,140,0.2);
+        }
+        .page-drop-icon {
+            font-size: 46px;
+            line-height: 1;
+            margin-bottom: 12px;
+        }
+        .page-drop-title {
+            font-size: 19px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .page-drop-sub {
+            font-size: 13px;
+            color: #666;
+        }
         .switch-row {
             display: flex;
             align-items: center;
@@ -5344,17 +5976,17 @@ def upload_page():
 <body>
     <a href="{{ url_for('user') }}" class="back-arrow">←</a>
     <div class="upload-card">
-        <div class="page-title" id="pageTitle">文件上传</div>
+        <div class="page-title" id="pageTitle">{{ '反馈' if mode == 'feedback' else '文件与反馈' }}</div>
 
-        <!-- 文件上传区域 -->
-        <div id="uploadPanel">
+        <!-- 文件与反馈区域 -->
+        <div id="uploadPanel"{% if mode == 'feedback' %} style="display:none;"{% endif %}>
             <form action="{{ url_for('do_upload') }}" method="post" enctype="multipart/form-data" id="uploadForm">
                 <div class="drop-zone" id="dropZone">
                     <input class="drop-input" type="file" name="file" id="fileInput" accept=".png,.jpg,.jpeg,.txt,.pdf,.doc,.docx,.ppt,.pptx,.zip" required>
                     <div class="drop-inner">
                         <div class="drop-icon">📂</div>
-                        <div class="drop-text">点击选择文件，或将文件拖拽到此处</div>
-                        <div class="drop-hint" id="fileNameHint">支持 png、jpg、jpeg、txt、pdf、doc、docx、ppt、pptx、zip，最大 767KB</div>
+                        <div class="drop-text">点击选择文件，或将文件拖到网页任意位置</div>
+                        <div class="drop-hint" id="fileNameHint">支持 png、jpg、jpeg、txt、pdf、doc、docx、ppt、pptx、zip，最大 1MB</div>
                     </div>
                 </div>
                 <button class="btn-submit" type="submit">上传</button>
@@ -5379,8 +6011,8 @@ def upload_page():
             </div>
         </div>
 
-        <!-- 反馈区域（默认隐藏） -->
-        <div id="feedbackPanel" style="display:none;">
+        <!-- 反馈区域（默认隐藏，提交/删除后保持当前模式） -->
+        <div id="feedbackPanel"{% if mode != 'feedback' %} style="display:none;"{% endif %}>
             <form action="{{ url_for('do_feedback') }}" method="post">
                 <textarea id="feedInput" name="feed_content" class="form-control" rows="4" placeholder="请输入反馈内容..." required maxlength="200" oninput="checkLength()"></textarea>
                 <div class="word-count" id="countText">0/200</div>
@@ -5395,15 +6027,24 @@ def upload_page():
 
         <!-- 切换开关 -->
         <div class="switch-row">
-            <span class="switch-label" id="labelLeft">文件上传</span>
+            <span class="switch-label" id="labelLeft">文件与反馈</span>
             <label class="switch">
-                <input type="checkbox" id="modeToggle" onchange="toggleMode()">
+                <input type="checkbox" id="modeToggle" onchange="toggleMode()"{% if mode == 'feedback' %} checked{% endif %}>
                 <span class="slider"></span>
             </label>
             <span class="switch-label" id="labelRight">反馈</span>
         </div>
 
         <button class="btn-back" onclick="location.href='{{ url_for('user') }}'">返回</button>
+    </div>
+
+    <!-- 拖拽到网页任意位置时的提示遮罩 -->
+    <div class="page-drop-mask" id="pageDropMask">
+        <div class="page-drop-box">
+            <div class="page-drop-icon">📤</div>
+            <div class="page-drop-title">松开鼠标，自动选择文件</div>
+            <div class="page-drop-sub">支持 png、jpg、txt、pdf、Word、PPT、zip，最大 1MB</div>
+        </div>
     </div>
 
     <!-- Toast -->
@@ -5421,18 +6062,28 @@ def upload_page():
             const on = document.getElementById('modeToggle').checked;
             document.getElementById('uploadPanel').style.display = on ? 'none' : 'block';
             document.getElementById('feedbackPanel').style.display = on ? 'block' : 'none';
-            document.getElementById('pageTitle').textContent = on ? '反馈' : '文件上传';
+            document.getElementById('pageTitle').textContent = on ? '反馈' : '文件与反馈';
+            try { history.replaceState({}, '', on ? '/upload?mode=feedback' : '/upload'); } catch (e) {}
         }
 
-        // ===== 拖拽上传 =====
+        // ===== 拖拽上传：拖到网页任意位置即可自动选择文件 =====
         (function() {
             const dropZone = document.getElementById('dropZone');
             const fileInput = document.getElementById('fileInput');
             const fileNameHint = document.getElementById('fileNameHint');
+            const modeToggle = document.getElementById('modeToggle');
+            const dropMask = document.getElementById('pageDropMask');
             if (!dropZone || !fileInput) return;
 
             const defaultHint = fileNameHint ? fileNameHint.textContent : '';
+            const MAX_SIZE = 1024 * 1024;
+            const ALLOWED_EXT = ['png', 'jpg', 'jpeg', 'txt', 'pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'];
+            let dragDepth = 0;
 
+            function fileExt(name) {
+                const i = (name || '').lastIndexOf('.');
+                return i >= 0 ? name.slice(i + 1).toLowerCase() : '';
+            }
             function showFileName() {
                 if (!fileNameHint) return;
                 if (fileInput.files && fileInput.files.length > 0) {
@@ -5445,37 +6096,93 @@ def upload_page():
                     fileNameHint.style.color = '#777';
                 }
             }
+            function validateFile(f) {
+                if (!f) return false;
+                if (ALLOWED_EXT.indexOf(fileExt(f.name)) === -1) {
+                    showToast('不支持的文件类型');
+                    return false;
+                }
+                if (f.size > MAX_SIZE) {
+                    showToast('文件过大，最大 1MB');
+                    return false;
+                }
+                return true;
+            }
+            function selectFile(f) {
+                if (!validateFile(f)) return false;
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(f);
+                    fileInput.files = dt.files;
+                } catch (e) {
+                    showToast('当前浏览器不支持拖拽选择，请点击选择文件');
+                    return false;
+                }
+                showFileName();
+                if (modeToggle && modeToggle.checked) {
+                    modeToggle.checked = false;
+                    toggleMode();
+                }
+                try {
+                    dropZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch (e) {
+                    dropZone.scrollIntoView();
+                }
+                return true;
+            }
 
-            fileInput.addEventListener('change', showFileName);
-
-            ['dragenter', 'dragover'].forEach(function(evt) {
-                dropZone.addEventListener(evt, function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    dropZone.classList.add('dragover');
-                });
-            });
-
-            ['dragleave', 'drop'].forEach(function(evt) {
-                dropZone.addEventListener(evt, function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    dropZone.classList.remove('dragover');
-                });
-            });
-
-            dropZone.addEventListener('drop', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                dropZone.classList.remove('dragover');
-                const files = e.dataTransfer && e.dataTransfer.files;
-                if (!files || files.length === 0) return;
-                // 只取第一个文件
-                const dt = new DataTransfer();
-                dt.items.add(files[0]);
-                fileInput.files = dt.files;
+            fileInput.addEventListener('change', function() {
+                if (fileInput.files && fileInput.files.length > 0 && !validateFile(fileInput.files[0])) {
+                    fileInput.value = '';
+                }
                 showFileName();
             });
+
+            function isFileDrag(e) {
+                const dt = e.dataTransfer;
+                if (!dt || !dt.types) return false;
+                for (let i = 0; i < dt.types.length; i++) {
+                    if (dt.types[i] === 'Files') return true;
+                }
+                return false;
+            }
+            function showMask() {
+                if (dropMask) dropMask.classList.add('show');
+                dropZone.classList.add('dragover');
+            }
+            function hideMask() {
+                dragDepth = 0;
+                if (dropMask) dropMask.classList.remove('show');
+                dropZone.classList.remove('dragover');
+            }
+
+            window.addEventListener('dragenter', function(e) {
+                if (!isFileDrag(e)) return;
+                e.preventDefault();
+                dragDepth++;
+                showMask();
+            });
+            window.addEventListener('dragover', function(e) {
+                if (!isFileDrag(e)) return;
+                e.preventDefault();
+                try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+                showMask();
+            });
+            window.addEventListener('dragleave', function(e) {
+                if (dragDepth <= 0) return;
+                e.preventDefault();
+                dragDepth--;
+                if (dragDepth === 0) hideMask();
+            });
+            window.addEventListener('drop', function(e) {
+                if (!isFileDrag(e)) return;
+                e.preventDefault();
+                hideMask();
+                const files = e.dataTransfer && e.dataTransfer.files;
+                if (!files || files.length === 0) return;
+                selectFile(files[0]);
+            });
+            window.addEventListener('blur', hideMask);
         })();
         const maxLen = 200;
         const input = document.getElementById('feedInput');
@@ -5495,15 +6202,15 @@ def upload_page():
             window.history.replaceState({}, '', '/upload');
         } else if (urlParams.get('toast') === 'feedback') {
             showToast('反馈成功');
-            window.history.replaceState({}, '', '/upload');
+            window.history.replaceState({}, '', '/upload?mode=feedback');
         } else if (urlParams.get('toast') === 'err') {
-            showToast('上传失败：文件类型或大小不符合要求（最大 767KB）');
+            showToast('上传失败：文件类型或大小不符合要求（最大 1MB）');
             window.history.replaceState({}, '', '/upload');
         }
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, files=files, feed_html=feed_html, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, files=files, feed_html=feed_html, dark_mode_css=dark_mode_css, mode=mode)
 
 @app.route('/do_upload', methods=['POST'])
 @login_required
@@ -5516,7 +6223,7 @@ def do_upload():
         return redirect(url_for('upload_page', toast='err'))
     if not allowed_file(f.filename):
         return redirect(url_for('upload_page', toast='err'))
-    # 检查大小（最大 767KB）
+    # 检查大小（最大 1MB）
     f.seek(0, os.SEEK_END)
     size = f.tell()
     f.seek(0)
@@ -5575,7 +6282,7 @@ def do_feedback():
             time=item['time'].isoformat(timespec='seconds'),
         )
         next_feedback_id += 1
-    return redirect(url_for("upload_page", toast='feedback'))
+    return redirect(url_for("upload_page", toast='feedback', mode='feedback'))
 
 @app.route('/del_feed/<int:fid>', methods=['POST'])
 @login_required
@@ -5590,19 +6297,19 @@ def del_feed(fid):
             target = item
             break
     if target is None:
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("upload_page", mode='feedback'))
     delta = (datetime.now() - target['time']).total_seconds()
     if is_admin or (target['name'] == current_name and delta < 120):
         feedback_list.remove(target)
         append_state_event('feedback_del', id=fid)
-    return redirect(url_for("upload_page"))
+    return redirect(url_for("upload_page", mode='feedback'))
 
 # 保留旧 /feedback 兼容（重定向到上传页）
 @app.route('/feedback')
 @login_required
 @require_perm(3)
 def feedback():
-    return redirect(url_for('upload_page'))
+    return redirect(url_for('upload_page', mode='feedback'))
 
 @app.route('/settings')
 @login_required
@@ -6210,6 +6917,14 @@ def home():
         welcome_msg = f"欢迎你，{login_name}！"
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
+    update_popup = None
+    latest_update = get_effective_update_log()
+    if latest_update:
+        seen_key = update_seen.get(login_kaohao, '')
+        if seen_key != latest_update.get('key'):
+            update_seen[login_kaohao] = latest_update.get('key', '')
+            append_state_event('update_seen', kaohao=login_kaohao, version_key=latest_update.get('key', ''))
+            update_popup = latest_update
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -6404,6 +7119,72 @@ def home():
             cursor: pointer;
         }
         .perm-dialog button:active { transform: scale(0.97); }
+        .update-mask {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.48);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100000;
+        }
+        .update-mask.show { display: flex; }
+        .update-card {
+            background: #fff;
+            border-radius: 18px;
+            width: 100%;
+            max-width: 440px;
+            max-height: 82vh;
+            overflow-y: auto;
+            padding: 26px 22px 20px;
+            box-shadow: 0 18px 50px rgba(0,0,0,0.28);
+            text-align: left;
+        }
+        .update-badge {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #1a3b8c;
+            background: #eef2ff;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+        .update-title {
+            font-size: 20px;
+            color: #1a3b8c;
+            margin: 0 0 6px;
+            word-break: break-all;
+        }
+        .update-sub { font-size: 13px; color: #6b7280; margin-bottom: 10px; }
+        .update-content {
+            font-size: 14px;
+            color: #333;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-bottom: 16px;
+        }
+        .update-btns { display: flex; gap: 10px; }
+        .update-btn {
+            flex: 1;
+            height: 42px;
+            border: none;
+            border-radius: 10px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            touch-action: manipulation;
+        }
+        .update-btn.ghost { background: #f1f3f7; color: #1a3b8c; }
+        .update-btn:active { transform: scale(0.97); }
         @media (max-width: 480px) {
             .navbar-custom {
                 padding: 10px 15px;
@@ -6440,6 +7221,7 @@ def home():
         <a href="{{ url_for('admin') }}">管理</a>
         {% endif %}
         <a href="{{ url_for('user') }}">个人中心</a>
+        <a href="{{ url_for('changelog') }}" class="nav-changelog">更新日志</a>
     </div>
     <div class="container-center">
         <div class="welcome-text">
@@ -6456,11 +7238,11 @@ def home():
         {% if perm >= 3 %}
         <button class="menu-btn" onclick="location.href='{{ url_for('card') }}'">师生档案</button>
         <button class="menu-btn" onclick="location.href='{{ url_for('txzp') }}'">同学照片</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件上传</button>
+        <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件与反馈</button>
         {% else %}
         <button class="menu-btn locked" onclick="showNoPerm()">师生档案 🔒</button>
         <button class="menu-btn locked" onclick="showNoPerm()">同学照片 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">文件上传 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">文件与反馈 🔒</button>
         {% endif %}
         {% if perm >= 2 %}
         <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
@@ -6477,6 +7259,24 @@ def home():
     {% if show_icp %}
     <div class="footer-custom">
         粤ICP备00000000号 &nbsp;|&nbsp; <a href="http://beian.miit.gov.cn" target="_blank">http://beian.miit.gov.cn</a>
+    </div>
+    {% endif %}
+    {% if update_popup %}
+    <div class="update-mask show" id="updateMask" onclick="if(event.target===this)this.classList.remove('show')">
+        <div class="update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+            <div class="update-badge">更新提示</div>
+            <h3 class="update-title" id="updateTitle">{% if update_popup.version %}发现新版本 {{ update_popup.version }}{% else %}{{ update_popup.title or '更新日志' }}{% endif %}</h3>
+            {% if update_popup.version and (update_popup.title or update_popup.time) %}
+            <div class="update-sub">{{ update_popup.title }}{% if update_popup.time %} · {{ update_popup.time }}{% endif %}</div>
+            {% elif update_popup.time %}
+            <div class="update-sub">{{ update_popup.time }}</div>
+            {% endif %}
+            <div class="update-content">{{ update_popup.content or '暂无更新说明' }}</div>
+            <div class="update-btns">
+                <a class="update-btn ghost" href="{{ url_for('changelog') }}">查看更新日志</a>
+                <button type="button" class="update-btn" onclick="document.getElementById('updateMask').classList.remove('show')">我知道了</button>
+            </div>
+        </div>
     </div>
     {% endif %}
     <div class="perm-mask" id="permMask" onclick="if(event.target===this)hideNoPerm()">
@@ -6496,7 +7296,7 @@ def home():
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp, update_popup=update_popup)
 
 # ====================== 历史背诵 · 教师数据管理（站内） ======================
 _HISTORY_DB_BASE = os.environ.get("HISTORY_DB_BASE", "https://example.com/.cloud/database/rest")
