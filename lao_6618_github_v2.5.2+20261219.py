@@ -162,19 +162,44 @@ _GLOBAL_UI_SCRIPT = '''
         }
     }
 })();
-/* 全局返回箭头：点击时优先返回历史页，无历史页则回 /home */
+/* 全局返回箭头：按页面层级返回上一级页面（不使用浏览历史） */
 (function () {
+    var PARENTS = {
+        '/login_page': '/',
+        '/login_page_teacher': '/',
+        '/ban': '/login_page',
+        '/mzxw_download': '/home',
+        '/card': '/home',
+        '/news': '/home',
+        '/news_formal': '/news',
+        '/news_rule': '/news',
+        '/xian': '/home',
+        '/change_pwd': '/user',
+        '/user': '/home',
+        '/update_log': '/home',
+        '/upload': '/home',
+        '/settings': '/user',
+        '/txzp': '/home',
+        '/history_admin': '/home',
+        '/admin': '/home',
+        '/admin/ip': '/admin',
+        '/noalladmin': '/home',
+        '/admin/op': '/admin',
+        '/admin/ban': '/admin',
+        '/admin/password': '/admin'
+    };
+    function parentOf(el) {
+        var path = window.location.pathname || '/';
+        while (path.length > 1 && path.charAt(path.length - 1) === '/') { path = path.slice(0, -1); }
+        if (PARENTS[path]) return PARENTS[path];
+        var href = '';
+        try { href = (el && el.getAttribute) ? (el.getAttribute('href') || '') : ''; } catch (e) {}
+        if (href && href.indexOf('javascript:') !== 0 && href.indexOf('#') !== 0) return href;
+        return '/home';
+    }
     function goBack(ev) {
-        if (ev) { ev.preventDefault(); }
-        try {
-            if (window.history && history.length > 1) {
-                history.back();
-            } else {
-                window.location.href = '/home';
-            }
-        } catch (e) {
-            window.location.href = '/home';
-        }
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        window.location.href = parentOf(this);
     }
     var sels = ['.back-arrow', '.side-back', '.back', 'a[aria-label="返回"]'];
     var seen = [];
@@ -185,8 +210,8 @@ _GLOBAL_UI_SCRIPT = '''
             if ((el.textContent || '').trim().indexOf('←') === -1) continue;
             if (seen.indexOf(el) !== -1) continue;
             seen.push(el);
-            el.setAttribute('href', 'javascript:void(0)');
-            /* 用 onclick 覆盖原有内联事件，确保只回退一页（不叠加 addEventListener） */
+            el.setAttribute('href', parentOf(el));
+            /* 用 onclick 覆盖原有内联事件，直接跳到上一级页面 */
             el.onclick = goBack;
         }
     });
@@ -196,7 +221,7 @@ _GLOBAL_UI_SCRIPT = '''
         var t = tops[j];
         if ((t.textContent || '').trim().indexOf('←') === 0 && seen.indexOf(t) === -1) {
             seen.push(t);
-            t.setAttribute('href', 'javascript:void(0)');
+            t.setAttribute('href', parentOf(t));
             t.onclick = goBack;
         }
     }
@@ -2190,7 +2215,7 @@ def login_page_teacher():
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ student_login_href }}" class="back-arrow">←</a>
+    <a href="{{ url_for('index') }}" class="back-arrow">←</a>
     <div class="login-card">
         <div class="login-title">老师登录</div>
         <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
@@ -2995,8 +3020,8 @@ def mzxw_download():
 </head>
 <body>
     <header class="topbar">
-        <a class="back" href="javascript:void(0)"
-           onclick="if (history.length > 1) { history.back(); } else { location.href='/home'; }"
+        <a class="back" href="{{ url_for('home') }}"
+           onclick="location.href='{{ url_for('home') }}'; return false;"
            aria-label="返回">←</a>
         <span class="brand"><img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">每周新闻</span>
         <nav class="topnav">
@@ -5439,7 +5464,7 @@ def changelog():
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('user') }}" class="back-arrow">←</a>
+    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="cl-wrap">
         <div class="cl-card">
             <h1 class="cl-title">更新日志</h1>
@@ -5489,7 +5514,7 @@ def changelog():
                     <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 V2.5.2）<input type="text" name="version" placeholder="V2.5.2"></label>
+                            <label>版本号（如 v2.5.2+20261219）<input type="text" name="version" placeholder="v2.5.2+20261219"></label>
                             <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.2 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
@@ -5974,7 +5999,7 @@ def upload_page():
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('user') }}" class="back-arrow">←</a>
+    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="upload-card">
         <div class="page-title" id="pageTitle">{{ '反馈' if mode == 'feedback' else '文件与反馈' }}</div>
 
@@ -6035,7 +6060,7 @@ def upload_page():
             <span class="switch-label" id="labelRight">反馈</span>
         </div>
 
-        <button class="btn-back" onclick="location.href='{{ url_for('user') }}'">返回</button>
+        <button class="btn-back" onclick="location.href='{{ url_for('home') }}'">返回</button>
     </div>
 
     <!-- 拖拽到网页任意位置时的提示遮罩 -->
@@ -6635,12 +6660,48 @@ def do_register():
     return redirect(url_for('login_page'))
 
 
+# ====================== 同学照片（/txzp）图片列表 ======================
+# 照片数量不写死：只要 static 目录里有以 mzxw_txzp 开头的图片（jpg/png 等任意图片格式），
+# 就显示为一张照片；有几张显示几张，不按编号去重。按文件名中的数字排序，无数字的排在后面。
+_TXZP_IMG_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'jfif', 'avif'}
+
+
+def list_txzp_photos():
+    folder = app.static_folder or 'static'
+    if not os.path.isabs(folder):
+        folder = os.path.join(app.root_path, folder)
+    try:
+        names = os.listdir(folder)
+    except Exception:
+        names = []
+    files = []
+    for fn in names:
+        if not fn.lower().startswith('mzxw_txzp'):
+            continue
+        if os.path.splitext(fn)[1][1:].lower() not in _TXZP_IMG_EXTS:
+            continue
+        try:
+            if not os.path.isfile(os.path.join(folder, fn)):
+                continue
+        except Exception:
+            continue
+        files.append(fn)
+
+    def _sort_key(fn):
+        m = re.search(r'(\d+)', fn[len('mzxw_txzp'):])
+        return (0, int(m.group(1)), fn.lower()) if m else (1, 0, fn.lower())
+
+    files.sort(key=_sort_key)
+    return [{'file': fn, 'label': i + 1} for i, fn in enumerate(files)]
+
+
 @app.route('/txzp')
 @login_required
 @require_perm(3)
 def txzp():
     dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
     dark_mode_css = get_dark_mode_css(dark_mode)
+    txzp_photos = list_txzp_photos()
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -6721,6 +6782,13 @@ def txzp():
         .photo-grid img:active {
             transform: scale(0.97);
         }
+        .photo-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #7a8aa0;
+            font-size: 15px;
+            padding: 40px 0;
+        }
         @media (max-width: 480px) {
             body {
                 padding: 56px 12px 30px;
@@ -6749,23 +6817,15 @@ def txzp():
     <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="page-title">同学照片</div>
     <div class="page-sub"><red>注意：本页面所有内容均为收集而来。</red></div>
-    <div class="photo-grid">
-        {% for i in range(1, 21) %}
-        <img src="/static/mzxw_txzp_{{ i }}.jpg" alt="同学照片 {{ i }}" loading="lazy" data-n="{{ i }}" data-step="0" onclick="viewPhoto(this)" onerror="photoFallback(this)">
+    <div class="photo-grid" id="photoGrid">
+        {% for p in txzp_photos %}
+        <img src="{{ url_for('static', filename=p.file) }}" alt="同学照片 {{ p.label }}" loading="lazy" onclick="viewPhoto(this)" onerror="this.style.display='none'">
         {% endfor %}
+        {% if not txzp_photos %}
+        <div class="photo-empty">暂无同学照片</div>
+        {% endif %}
     </div>
     <script>
-        function photoFallback(img) {
-            var step = parseInt(img.getAttribute('data-step') || '0', 10);
-            var n = img.getAttribute('data-n');
-            var exts = ['png', 'jpeg', 'webp'];
-            if (step < exts.length) {
-                img.setAttribute('data-step', String(step + 1));
-                img.src = '/static/mzxw_txzp_' + n + '.' + exts[step];
-            } else {
-                img.style.display = 'none';
-            }
-        }
         function viewPhoto(img) {
             var src = img.src;
             var overlay = document.createElement('div');
@@ -6889,7 +6949,7 @@ def txzp():
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css, txzp_photos=txzp_photos)
 
 @app.route('/home')
 @login_required
