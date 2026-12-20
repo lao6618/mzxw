@@ -87,9 +87,91 @@ input[type="submit"]:active, input[type="button"]:active {
     top: 12px !important;
     left: 12px !important;
     z-index: 9999 !important;
+    text-decoration: none !important;
 }
 /* 个人中心页原右上角的重复返回箭头隐藏，统一使用左上角固定箭头 */
 .side-back { display: none !important; }
+
+/* 全局 Toast：替代页面里的成功/错误横幅与原生 alert */
+.mzxw-toast-wrap {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2147483000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: 90vw;
+    pointer-events: none;
+}
+.mzxw-toast {
+    background: rgba(30, 30, 40, 0.92);
+    color: #fff;
+    padding: 11px 22px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: center;
+    max-width: 90vw;
+    word-break: break-word;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.22);
+    opacity: 0;
+    transform: translateY(-12px) scale(.98);
+    transition: opacity .22s ease, transform .22s ease;
+    font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.mzxw-toast.show { opacity: 1; transform: translateY(0) scale(1); }
+.mzxw-toast.ok { background: rgba(26, 122, 62, 0.95); }
+.mzxw-toast.err { background: rgba(192, 57, 43, 0.96); }
+
+/* 全局网页内确认弹窗：替代浏览器原生 confirm */
+.mzxw-confirm-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 2147483001;
+}
+.mzxw-confirm-mask.show { display: flex; }
+.mzxw-confirm-card {
+    background: #fff;
+    color: #222;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 400px;
+    padding: 22px 20px 18px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.28);
+    box-sizing: border-box;
+    font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    animation: mzxw-confirm-in .18s ease both;
+}
+@keyframes mzxw-confirm-in {
+    from { opacity: 0; transform: translateY(8px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mzxw-confirm-title { font-size: 17px; font-weight: 700; color: #1a3b8c; margin: 0 0 8px; }
+.mzxw-confirm-msg { font-size: 14.5px; color: #333; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin: 0 0 18px; }
+.mzxw-confirm-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.mzxw-confirm-btn {
+    border: none;
+    border-radius: 9px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform .15s ease, background-color .15s ease;
+}
+.mzxw-confirm-btn.cancel { background: #eef2ff; color: #1a3b8c; }
+.mzxw-confirm-btn.ok { background: #1a3b8c; color: #fff; }
+.mzxw-confirm-btn.ok.danger { background: #e74c3c; }
+.mzxw-confirm-btn:active { transform: scale(.96); }
 
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root), ::view-transition-new(root),
@@ -164,33 +246,58 @@ _GLOBAL_UI_SCRIPT = '''
 })();
 /* 全局返回箭头：按页面层级返回上一级页面（不使用浏览历史） */
 (function () {
+    /* 通过主页侧边栏进入的页面：标记只消费一次；同时参考来源页面，返回箭头统一回到 /home */
+    var CAME_FROM_HOME = (function () {
+        var flagged = false;
+        try {
+            if (sessionStorage.getItem('mzxwFromHome') === '1') { flagged = true; }
+            sessionStorage.removeItem('mzxwFromHome');
+        } catch (e) {}
+        if (flagged) { return true; }
+        try {
+            var ref = document.referrer || '';
+            if (ref) {
+                var u = new URL(ref, window.location.href);
+                if (u.origin === window.location.origin) {
+                    var rp = u.pathname || '/';
+                    while (rp.length > 1 && rp.charAt(rp.length - 1) === '/') { rp = rp.slice(0, -1); }
+                    if (rp === '/home' || rp === '/') { return true; }
+                }
+            }
+        } catch (e2) {}
+        return false;
+    })();
     var PARENTS = {
         '/login_page': '/',
         '/login_page_teacher': '/',
         '/ban': '/login_page',
-        '/mzxw_download': '/home',
+        '/mzxw_download': '/more',
         '/card': '/home',
         '/news': '/home',
         '/news_formal': '/news',
         '/news_rule': '/news',
-        '/xian': '/home',
+        '/xian': '/more',
         '/change_pwd': '/user',
         '/user': '/home',
         '/update_log': '/home',
-        '/upload': '/home',
+        '/upload': '/more',
         '/settings': '/user',
-        '/txzp': '/home',
-        '/history_admin': '/home',
+        '/txzp': '/more',
+        '/txsp': '/more',
+        '/more': '/home',
+        '/history_admin': '/more',
         '/admin': '/home',
         '/admin/ip': '/admin',
         '/noalladmin': '/home',
         '/admin/op': '/admin',
         '/admin/ban': '/admin',
-        '/admin/password': '/admin'
+        '/admin/password': '/admin',
+        '/admin/popup': '/admin'
     };
     function parentOf(el) {
         var path = window.location.pathname || '/';
         while (path.length > 1 && path.charAt(path.length - 1) === '/') { path = path.slice(0, -1); }
+        if (CAME_FROM_HOME && path !== '/home' && path !== '/') return '/home';
         if (PARENTS[path]) return PARENTS[path];
         var href = '';
         try { href = (el && el.getAttribute) ? (el.getAttribute('href') || '') : ''; } catch (e) {}
@@ -224,6 +331,166 @@ _GLOBAL_UI_SCRIPT = '''
             t.setAttribute('href', parentOf(t));
             t.onclick = goBack;
         }
+    }
+})();
+/* 全局 Toast 与网页内确认弹窗：替代原生 alert / confirm，以及页面顶部的结果横幅 */
+(function () {
+    var toastWrap = null;
+    var toastQueue = [];
+    var toastShowing = false;
+
+    function ensureToastWrap() {
+        if (!toastWrap) {
+            toastWrap = document.createElement('div');
+            toastWrap.className = 'mzxw-toast-wrap';
+            toastWrap.id = 'mzxwToastWrap';
+            document.body.appendChild(toastWrap);
+        }
+        return toastWrap;
+    }
+    function runToastQueue() {
+        if (toastShowing || !toastQueue.length) return;
+        toastShowing = true;
+        var item = toastQueue.shift();
+        var el = document.createElement('div');
+        el.className = 'mzxw-toast' + (item.type ? ' ' + item.type : '');
+        el.textContent = item.msg;
+        ensureToastWrap().appendChild(el);
+        requestAnimationFrame(function () { el.classList.add('show'); });
+        setTimeout(function () {
+            el.classList.remove('show');
+            setTimeout(function () {
+                if (el.parentNode) el.parentNode.removeChild(el);
+                toastShowing = false;
+                runToastQueue();
+            }, 240);
+        }, item.duration || 2400);
+    }
+    window.mzxwToast = function (msg, type) {
+        msg = String(msg == null ? '' : msg).trim();
+        if (!msg) return;
+        if (type !== 'ok' && type !== 'err') type = '';
+        toastQueue.push({ msg: msg, type: type });
+        runToastQueue();
+    };
+    function flushDataToasts() {
+        var els = document.querySelectorAll('[data-ui-toast]');
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            var type = el.getAttribute('data-ui-toast') || '';
+            var msg = (el.textContent || '').trim();
+            if (el.parentNode) el.parentNode.removeChild(el);
+            if (msg) window.mzxwToast(msg, type === 'err' ? 'err' : 'ok');
+        }
+    }
+
+    var confirmMask = null, confirmMsgEl = null, confirmOkBtn = null, confirmOnOk = null;
+    function ensureConfirm() {
+        if (confirmMask) return;
+        confirmMask = document.createElement('div');
+        confirmMask.className = 'mzxw-confirm-mask';
+        confirmMask.id = 'mzxwConfirmMask';
+        confirmMask.innerHTML =
+            '<div class="mzxw-confirm-card" role="alertdialog" aria-modal="true">' +
+                '<div class="mzxw-confirm-title">请确认</div>' +
+                '<div class="mzxw-confirm-msg"></div>' +
+                '<div class="mzxw-confirm-btns">' +
+                    '<button type="button" class="mzxw-confirm-btn cancel">取消</button>' +
+                    '<button type="button" class="mzxw-confirm-btn ok danger">确定</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(confirmMask);
+        confirmMsgEl = confirmMask.querySelector('.mzxw-confirm-msg');
+        confirmOkBtn = confirmMask.querySelector('.mzxw-confirm-btn.ok');
+        var cancelBtn = confirmMask.querySelector('.mzxw-confirm-btn.cancel');
+        cancelBtn.onclick = function () { closeConfirm(false); };
+        confirmOkBtn.onclick = function () { closeConfirm(true); };
+        confirmMask.onclick = function (ev) { if (ev.target === confirmMask) closeConfirm(false); };
+        document.addEventListener('keydown', function (ev) {
+            if ((ev.key === 'Escape' || ev.keyCode === 27) && confirmMask.classList.contains('show')) {
+                ev.preventDefault();
+                closeConfirm(false);
+            }
+        });
+    }
+    function closeConfirm(ok) {
+        if (!confirmMask) return;
+        confirmMask.classList.remove('show');
+        var cb = confirmOnOk;
+        confirmOnOk = null;
+        if (ok && cb) { try { cb(); } catch (e) {} }
+    }
+    window.mzxwConfirm = function (message, onOk, options) {
+        ensureConfirm();
+        options = options || {};
+        confirmMsgEl.textContent = String(message || '确定执行此操作吗？');
+        confirmOkBtn.textContent = options.okText || '确定';
+        confirmOkBtn.className = 'mzxw-confirm-btn ok' + (options.danger === false ? '' : ' danger');
+        confirmOnOk = onOk || null;
+        confirmMask.classList.add('show');
+        setTimeout(function () { try { confirmOkBtn.focus(); } catch (e) {} }, 30);
+    };
+
+    function findConfirmTarget(node) {
+        var t = node;
+        while (t && t !== document && t.nodeType === 1) {
+            if (t.hasAttribute && t.hasAttribute('data-confirm')) return t;
+            t = t.parentNode;
+        }
+        return null;
+    }
+    function onDocClick(ev) {
+        var t = findConfirmTarget(ev.target);
+        if (!t) return;
+        /* 带 data-confirm 的表单：点击其提交按钮时不要在这里拦截（否则只会点到 form 本身，表单不会提交），
+           放行后由下面的 submit 事件统一弹确认框 */
+        if (t.tagName === 'FORM') return;
+        if (t.getAttribute('data-confirm-bypass') === '1') {
+            t.removeAttribute('data-confirm-bypass');
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        var message = t.getAttribute('data-confirm') || '确定执行此操作吗？';
+        window.mzxwConfirm(message, function () {
+            t.setAttribute('data-confirm-bypass', '1');
+            try {
+                t.click();
+            } catch (e) {
+                t.removeAttribute('data-confirm-bypass');
+                if (t.tagName === 'A' && t.href) window.location.href = t.href;
+            }
+        });
+    }
+    function onDocSubmit(ev) {
+        var f = ev.target;
+        if (!f || f.tagName !== 'FORM' || !f.hasAttribute || !f.hasAttribute('data-confirm')) return;
+        if (f.getAttribute('data-confirm-bypass') === '1') {
+            f.removeAttribute('data-confirm-bypass');
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        var message = f.getAttribute('data-confirm') || '确定执行此操作吗？';
+        window.mzxwConfirm(message, function () {
+            f.setAttribute('data-confirm-bypass', '1');
+            try {
+                if (typeof f.requestSubmit === 'function') { f.requestSubmit(); }
+                else { f.submit(); }
+            } catch (e) {
+                f.removeAttribute('data-confirm-bypass');
+                f.submit();
+            }
+        });
+    }
+    document.addEventListener('click', onDocClick, true);
+    document.addEventListener('submit', onDocSubmit, true);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', flushDataToasts);
+    } else {
+        flushDataToasts();
     }
 })();
 </script>
@@ -483,7 +750,9 @@ _ACCESS_LOG_ROUTE_NAMES = {
     '/logout': '退出登录',
     '/register': '学生注册页',
     '/do_register': '学生注册',
-    '/txzp': '同学照片',
+    '/txzp': '照片',
+    '/txsp': '视频',
+    '/more': '更多功能',
     '/home': '首页',
     '/history_admin': '历史背诵·数据管理',
     '/history_admin/add': '历史背诵·新增记录',
@@ -499,6 +768,9 @@ _ACCESS_LOG_ROUTE_NAMES = {
     '/do_set_perm': '权限管理·保存权限',
     '/admin/ban': '封禁管理',
     '/admin/password': '密码管理',
+    '/admin/popup': '弹窗管理',
+    '/admin/popup/action': '弹窗管理·保存操作',
+    '/api/popup_seen': '弹窗·已读上报',
     '/get_all_user_passwords': '密码管理·获取全部密码',
     '/get_user_password': '密码管理·获取单个密码',
     '/do_ban': '封禁管理·封禁账号',
@@ -725,6 +997,71 @@ def check_admin_access(f):
         return f(*args, **kwargs)
     return decorated_function
 
+
+def render_ip_banned_page(status=200):
+    """IP 被封禁时的提示页。"""
+    return render_template_string("""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>每周新闻</title>
+            <style>
+                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
+                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
+                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
+            </style>
+        </head>
+        <body>
+            <div>
+                <div class="ban-text">您的IP已被封禁！</div>
+                <div class="ban-sub">请联系管理员处理</div>
+            </div>
+        </body>
+        </html>
+        """), status
+
+
+# ====================== 管理后台访问防护 ======================
+# /admin 及其内部页面（含旧版管理入口与管理员操作接口）：
+#   · 已登录但无管理权限的用户访问 → 一律跳转 /home
+#   · 未登录访问 → 直接封禁该 IP
+_ADMIN_GUARD_PATHS = (
+    '/noalladmin',
+    '/do_set_perm', '/get_all_user_passwords', '/get_user_password',
+    '/do_ban', '/do_unban', '/do_reset_pwd',
+)
+
+
+def _is_admin_area_path(path):
+    if path == '/admin' or path.startswith('/admin/'):
+        return True
+    return path in _ADMIN_GUARD_PATHS
+
+
+# 这些 /admin 内部页面只允许超级管理员（六权限 / 旧版管理员名单）访问
+_ADMIN_SUPER_ONLY_PATHS = ('/admin/ip', '/admin/op', '/admin/add_ip', '/do_set_perm')
+
+
+def _is_admin_super_only_path(path):
+    return path in _ADMIN_SUPER_ONLY_PATHS or path.startswith('/admin/unban_ip/')
+
+
+@app.before_request
+def guard_admin_area():
+    path = request.path or '/'
+    if not _is_admin_area_path(path):
+        return None
+    if not session.get('logged_in'):
+        ip = get_client_ip()
+        logging.warning(f"[安全] 未登录访问管理页面 {path}（IP {ip}），已自动封禁该 IP")
+        ban_ip(ip)
+        return render_ip_banned_page(403)
+    if not can_access_admin() or (_is_admin_super_only_path(path) and not is_super_admin()):
+        logging.warning(f"[安全] {session.get('login_kaohao', '')} 无权限访问 {path}，已跳转首页")
+        return redirect(url_for('home'))
+    return None
+
 # ====================== 安全与限流模块结束 ======================
 
 # 用户数据
@@ -826,13 +1163,48 @@ PERM_LEVEL_NAMES = {
     6: '六权限',
 }
 PERM_LEVEL_DESCS = {
-    1: '首页、设置、个人中心',
+    1: '首页、更多功能、设置、个人中心',
     2: '每周新闻下载、闲得慌',
-    3: '文件与反馈、同学照片、师生档案',
-    4: '原普通管理权限（密码管理、封禁管理）',
+    3: '文件与反馈、照片、视频、师生档案',
+    4: '原普通管理权限（密码管理、封禁管理、弹窗管理）',
     5: '历史网站管理',
     6: '最高权限：全部功能 + 权限管理 + 显示备案号',
 }
+# 首页侧边栏：按权限等级分类展示各功能入口（label, endpoint）
+PERM_SIDEBAR_GROUPS = [
+    (1, [
+        ('首页', 'home'),
+        ('更多功能', 'more'),
+        ('《每周新闻》', 'news'),
+        ('个人中心', 'user'),
+        ('设置', 'settings'),
+        ('修改密码', 'change_pwd'),
+        ('更新日志', 'changelog'),
+    ]),
+    (2, [
+        ('软件下载', 'mzxw_download'),
+        ('闲得慌', 'xian'),
+    ]),
+    (3, [
+        ('师生档案', 'card'),
+        ('照片', 'txzp'),
+        ('视频', 'txsp'),
+        ('文件与反馈', 'upload_page'),
+    ]),
+    (4, [
+        ('管理控制台', 'admin'),
+        ('密码管理', 'admin_password'),
+        ('封禁管理', 'admin_ban'),
+        ('弹窗管理', 'admin_popup'),
+    ]),
+    (5, [
+        ('历史背诵 · 数据管理', 'history_admin'),
+    ]),
+    (6, [
+        ('权限管理', 'admin_op'),
+        ('IP管理', 'admin_ip'),
+    ]),
+]
 # 3号同学固定为六权限，任何人不可以更改他的权限
 FIXED_SUPER_KEY = '10000000003'
 FIXED_SUPER_NAME = '3号同学'
@@ -1045,7 +1417,7 @@ def _parse_iso_datetime(s):
 
 def load_state_log():
     """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈、更新日志。"""
-    global next_feedback_id, next_update_log_id, update_github_enabled
+    global next_feedback_id, next_update_log_id, update_github_enabled, next_admin_popup_id
     if not os.path.exists(STATE_LOG_PATH):
         return
     applied = 0
@@ -1146,6 +1518,65 @@ def load_state_log():
                         kh = event.get('kaohao')
                         if kh:
                             update_seen[kh] = event.get('version_key', '')
+                    elif etype == 'popup_add':
+                        pid = int(event.get('id', 0))
+                        if pid > 0:
+                            _ptimes = parse_admin_popup_times(event.get('times', 1), default=1)
+                            if _ptimes is None:
+                                _ptimes = 1
+                            admin_popups.append({
+                                'id': pid,
+                                'title': clamp_popup_title(event.get('title', '')),
+                                'content': clamp_popup_content(event.get('content', '')),
+                                'times': _ptimes,
+                                'time': event.get('time', ''),
+                                'author': event.get('author', ''),
+                            })
+                            next_admin_popup_id = max(next_admin_popup_id, pid + 1)
+                    elif etype == 'popup_edit':
+                        pid = int(event.get('id', 0))
+                        for item in admin_popups:
+                            if item.get('id') == pid:
+                                for fld in ('title', 'content', 'time', 'author'):
+                                    if fld in event:
+                                        if fld == 'title':
+                                            item[fld] = clamp_popup_title(event.get(fld))
+                                        elif fld == 'content':
+                                            item[fld] = clamp_popup_content(event.get(fld))
+                                        else:
+                                            item[fld] = event.get(fld) or ''
+                                if 'times' in event:
+                                    _ptimes = parse_admin_popup_times(event.get('times'), default=item.get('times', 1))
+                                    if _ptimes is not None:
+                                        item['times'] = _ptimes
+                                break
+                    elif etype == 'popup_del':
+                        pid = int(event.get('id', 0))
+                        admin_popups[:] = [x for x in admin_popups if x.get('id') != pid]
+                    elif etype == 'popup_move':
+                        pid = int(event.get('id', 0))
+                        direction = event.get('dir', '')
+                        idx = next((i for i, x in enumerate(admin_popups) if x.get('id') == pid), -1)
+                        if idx >= 0:
+                            j = idx - 1 if direction == 'up' else idx + 1
+                            if 0 <= j < len(admin_popups):
+                                admin_popups[idx], admin_popups[j] = admin_popups[j], admin_popups[idx]
+                    elif etype == 'popup_seen':
+                        kh = event.get('kaohao')
+                        pkey = event.get('key', '')
+                        if kh and pkey:
+                            seen_map = admin_popup_seen.get(kh)
+                            if not isinstance(seen_map, dict):
+                                seen_map = {}
+                                admin_popup_seen[kh] = seen_map
+                            if 'count' in event:
+                                try:
+                                    seen_map[pkey] = max(1, int(event.get('count') or 1))
+                                except (TypeError, ValueError):
+                                    seen_map[pkey] = int(seen_map.get(pkey, 0)) + 1
+                            else:
+                                # 兼容旧日志：旧版每次只记录一次已弹 key
+                                seen_map[pkey] = int(seen_map.get(pkey, 0)) + 1
                     else:
                         continue
                     applied += 1
@@ -1174,7 +1605,7 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
-# ====================== 更新日志（V2.5.2） ======================
+# ====================== 更新日志（V2.5.3） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
 GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
 GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
@@ -1184,6 +1615,47 @@ update_github_enabled = True   # 没有手动日志时，是否自动读取 GitH
 update_seen = {}            # {考号: 已看过弹窗的版本 key}
 _gh_update_cache = {'ts': 0.0, 'fail_ts': 0.0, 'data': None, 'error': ''}
 _UPDATE_CACHE_SECONDS = 30 * 60
+
+# ====================== 自定义弹窗（/admin/popup 弹窗管理） ======================
+# 列表顺序即弹出顺序；在首页“更新提示”等弹窗全部关闭后依次弹出。
+# 每条弹窗可设置显示次数 times：-1 表示无限次，1~100 表示该账号最多看到几次（0 不允许）。
+# key = id + 最后修改时间；修改标题/内容/次数后 time 更新、key 变化，会重新弹出。
+# 所有弹窗内容最长 10000 字，超出部分截断丢弃。
+admin_popups = []
+next_admin_popup_id = 1
+admin_popup_seen = {}       # {考号: {弹窗 key: 已弹出次数}}
+ADMIN_POPUP_MAX_CHARS = 10000
+ADMIN_POPUP_MAX_TIMES = 100
+ADMIN_POPUP_TITLE_MAX_CHARS = 60
+
+
+def admin_popup_key(item):
+    """弹窗的版本 key（id + 最后修改时间）。"""
+    return '%s:%s' % (item.get('id', ''), item.get('time', ''))
+
+
+def parse_admin_popup_times(raw, default=1):
+    """解析弹窗显示次数：-1（无限次）或 1~100 的整数；不合法返回 None（不包含 0）。"""
+    if raw is None or str(raw).strip() == '':
+        return default
+    try:
+        val = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    if val == -1:
+        return -1
+    if 1 <= val <= ADMIN_POPUP_MAX_TIMES:
+        return val
+    return None
+
+
+def clamp_popup_content(text):
+    """弹窗内容最多 10000 字，多出的部分直接截掉。"""
+    return str(text or '')[:ADMIN_POPUP_MAX_CHARS]
+
+
+def clamp_popup_title(text):
+    return str(text or '').strip()[:ADMIN_POPUP_TITLE_MAX_CHARS]
 _UPDATE_FAIL_CACHE_SECONDS = 60
 
 
@@ -1318,13 +1790,21 @@ write_state_snapshot()
 # 上传目录
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'wenjian')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'txt',
-                      'pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'}
-# 文件大小限制：1MB
+# 文件大小限制：单个文件最大 1MB（上传格式不限、支持一次选择多个文件）
 MAX_UPLOAD_SIZE = 1024 * 1024
 
-def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def _clean_upload_filename(original):
+    """保留原始文件名（支持中文与任意扩展名），去掉路径与非法字符，防止路径穿越。"""
+    name = (original or '').replace('\\', '/').rsplit('/', 1)[-1].strip()
+    name = re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]', '_', name)
+    name = name.strip(' .')
+    if not name:
+        return 'upload_' + uuid.uuid4().hex[:12]
+    stem, ext = os.path.splitext(name)
+    if not stem:
+        stem, ext = name, ''
+    return stem[:120] + ext[:20]
 
 def get_user_dark_mode(kaohao):
     if kaohao and kaohao in dark_mode_preferences:
@@ -1507,6 +1987,31 @@ def get_dark_mode_css(dark_mode):
             color: #88ddff !important;
             border-color: #225566 !important;
         }
+        /* 个人中心 */
+        .pc-card {
+            background: #2d2d44 !important;
+            color: #e0e0e0 !important;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5) !important;
+        }
+        .pc-card .pc-name, .pc-card .pc-title, .pc-card .pc-row-label,
+        .pc-card .pc-stat-value, .pc-card .pc-tile-label,
+        .pc-card .pc-update-ver, .pc-card .pc-feed-content {
+            color: #e0e0e0 !important;
+        }
+        .pc-card .pc-sub, .pc-card .pc-row-desc, .pc-card .pc-stat-label,
+        .pc-card .pc-tile-desc, .pc-card .pc-feed-time,
+        .pc-card .pc-empty, .pc-card .pc-update-content, .pc-card .pc-update-time {
+            color: #aaa !important;
+        }
+        .pc-card .pc-title::before { background: #e0e0e0 !important; }
+        .pc-card .pc-stat, .pc-card .pc-tile, .pc-card .pc-feed-item {
+            background: #1a1a2e !important;
+            border-color: #444 !important;
+            color: #e0e0e0 !important;
+        }
+        .pc-card .pc-row { border-bottom-color: #444 !important; }
+        .pc-card .pc-tag-perm { background: #3b6fd4 !important; color: #fff !important; }
+        .pc-card .pc-link-btn { background: #3b6fd4 !important; color: #fff !important; }
     </style>
     """
 
@@ -1535,26 +2040,7 @@ def check_ban():
         return redirect(url_for('login_page', next=target))
     ip = get_client_ip()
     if is_ip_banned(ip):
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>每周新闻</title>
-            <style>
-                body { font-family: "微软雅黑", sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f5f5f5; text-align: center; padding: 20px; }
-                .ban-text { font-size: 32px; color: #ff3333; font-weight: bold; }
-                .ban-sub { font-size: 18px; color: #666; margin-top: 12px; }
-            </style>
-        </head>
-        <body>
-            <div>
-                <div class="ban-text">您的IP已被封禁！</div>
-                <div class="ban-sub">请联系管理员处理</div>
-            </div>
-        </body>
-        </html>
-        """)
+        return render_ip_banned_page()
     if 'logged_in' in session and session.get('login_kaohao', '') in ban_list:
         # 放行封禁页、退出登录、登录页和静态资源，否则会形成无限重定向
         if (path not in ('/ban', '/logout', '/login_page', '/do_login',
@@ -3330,6 +3816,30 @@ def card():
             text-align: center;
             margin-bottom: 18px;
         }
+        .video-entry-row {
+            display: flex;
+            justify-content: center;
+            margin: -4px 0 18px;
+        }
+        .video-entry-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 28px;
+            border-radius: 999px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(26,59,140,0.25);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            touch-action: manipulation;
+        }
+        .video-entry-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 6px rgba(26,59,140,0.2);
+        }
         .filter-section {
             display: flex;
             flex-direction: column;
@@ -3523,6 +4033,9 @@ def card():
     <a href="{{ url_for('home') }}" class="back-arrow">←</a>
     <div class="container">
         <h1 class="page-title">个人信息卡片</h1>
+        <div class="video-entry-row">
+            <a class="video-entry-btn" href="{{ url_for('txsp') }}">▶ 视频</a>
+        </div>
         <div class="filter-section">
             <div class="search-group">
                 <label for="searchInput" id="searchLabel">搜索：</label>
@@ -4080,13 +4593,13 @@ def news_formal():
             if (customVal) {
                 num = parseInt(customVal, 10);
                 if (isNaN(num) || num < 1) {
-                    alert("请输入有效的刊数！");
+                    if (window.mzxwToast) { window.mzxwToast("请输入有效的刊数！", "err"); } else { alert("请输入有效的刊数！"); }
                     return;
                 }
             } else {
                 num = document.getElementById("kan").value;
                 if (!num) {
-                    alert("请选择刊数！");
+                    if (window.mzxwToast) { window.mzxwToast("请选择刊数！", "err"); } else { alert("请选择刊数！"); }
                     return;
                 }
             }
@@ -5150,20 +5663,56 @@ def user():
     login_name = session.get('login_name', '')
     login_kaohao = session.get('login_kaohao', '')
     is_public = session.get('public_account', False)
+    is_teacher = session.get('is_teacher', False)
     is_hidden = privacy_settings.get(login_kaohao, False)
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
+    perm_active = perm_system_active()
+    perm = current_permission() if perm_active else 3
+    perm_name = PERM_LEVEL_NAMES.get(perm, '一权限') if perm_active else ''
+    perm_desc = PERM_LEVEL_DESCS.get(perm, '') if perm_active else ''
+    avatar_char = (login_name or '?').strip()[:1] or '?'
+    if is_teacher:
+        account_text = '教师账号（' + login_name + '）'
+    elif is_public:
+        account_text = '公共账号'
+    else:
+        account_text = '考号 ' + login_kaohao
+    # 我的反馈记录（与反馈页一致：三权限及以上可查看反馈）
+    has_feedback_access = perm >= 3
+    all_my_feedback = []
+    if has_feedback_access:
+        all_my_feedback = sorted(
+            [x for x in feedback_list if x.get('name') == login_name],
+            key=lambda x: x.get('time') or datetime.min,
+            reverse=True,
+        )
+    my_feedback_total = len(all_my_feedback)
+    my_feedback = []
+    for _item in all_my_feedback[:5]:
+        _t = _item.get('time')
+        my_feedback.append({
+            'content': _item.get('content', ''),
+            'time_str': _t.strftime('%Y-%m-%d %H:%M') if hasattr(_t, 'strftime') else '',
+        })
+    # 最新公告（当前生效的更新日志）
+    latest_update = get_effective_update_log()
+    update_excerpt = ''
+    if latest_update:
+        _content = (latest_update.get('content') or '').strip()
+        update_excerpt = _content[:140] + ('…' if len(_content) > 140 else '')
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
+    <title>个人中心 - 每周新闻</title>
     <link href="{{ bootstrap_css }}" rel="stylesheet">
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
     <style>
         * {
+            box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
         }
         body {
@@ -5173,6 +5722,7 @@ def user():
             background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
             background-size: 400% 400%;
             animation: gradientBG 10s ease infinite;
+            padding: 70px 16px 50px;
         }
         @keyframes gradientBG {
             0% { background-position: 0% 50%; }
@@ -5195,160 +5745,402 @@ def user():
         .back-arrow:active {
             background: rgba(26,59,140,0.15);
         }
-        .sidebar {
-            background: #333;
-            color: white;
-            min-height: 200px;
-            padding: 30px 20px 20px;
-            position: relative;
-        }
-        .side-back {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            font-size: 28px;
-            color: white;
-            cursor: pointer;
-            padding: 4px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
-            touch-action: manipulation;
-        }
-        .side-back:active {
-            background: rgba(255,255,255,0.2);
-        }
-        .sidebar-item {
-            padding: 14px 18px;
-            font-size: 17px;
-            cursor: pointer;
-            transition: 0.2s;
-            border-radius: 8px;
-            touch-action: manipulation;
-        }
-        .sidebar-item:active {
-            background: #1a3b8c;
-        }
-        .main-content {
-            min-height: 60vh;
+        .pc-wrap {
+            max-width: 980px;
+            margin: 0 auto;
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 30px 20px;
+            gap: 18px;
         }
-        .main-title {
+        .pc-card {
+            background: #fff;
+            border-radius: 18px;
+            padding: 24px 26px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        .pc-hero {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .pc-avatar {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #1a3b8c, #3b6fd4);
+            color: #fff;
             font-size: 32px;
             font-weight: bold;
-            color: #1a3b8c;
-            margin-bottom: 15px;
-            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 6px 16px rgba(26,59,140,0.3);
         }
-        .user-name {
-            font-size: 22px;
-            color: #333;
-            text-align: center;
+        .pc-hero-info {
+            flex: 1;
+            min-width: 200px;
+        }
+        .pc-name {
+            font-size: 26px;
+            font-weight: bold;
+            color: #1a3b8c;
+            word-break: break-all;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .pc-tag {
+            font-size: 12px;
+            font-weight: 500;
+            padding: 3px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .pc-tag-teacher { background: #fdebd0; color: #b9770e; }
+        .pc-tag-public { background: #e8f0fe; color: #1a3b8c; }
+        .pc-tag-perm { background: #1a3b8c; color: #fff; }
+        .pc-sub {
+            font-size: 14px;
+            color: #666;
+            margin-top: 6px;
+            line-height: 1.6;
             word-break: break-all;
         }
-        .privacy-status {
-            margin-top: 15px;
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-size: 16px;
-            text-align: center;
+        .pc-stats {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            width: 100%;
+            margin-top: 4px;
         }
-        .privacy-status.hidden {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
+        .pc-stat {
+            flex: 1;
+            min-width: 120px;
+            background: #f4f7fc;
+            border-radius: 12px;
+            padding: 12px 14px;
+            border: 1px solid #e4ebf7;
         }
-        .privacy-status.visible {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
+        .pc-stat-label { font-size: 12px; color: #7a869a; }
+        .pc-stat-value { font-size: 17px; font-weight: bold; color: #1a3b8c; margin-top: 4px; }
+        .pc-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1a3b8c;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
-        .uc-changelog-btn {
-            margin-top: 18px;
-            display: inline-block;
-            padding: 12px 34px;
+        .pc-title::before {
+            content: '';
+            width: 4px;
+            height: 18px;
+            border-radius: 2px;
             background: #1a3b8c;
-            color: #fff;
-            border-radius: 10px;
-            font-size: 16px;
-            text-decoration: none;
+            display: inline-block;
+        }
+        .pc-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding: 13px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .pc-row:first-of-type { padding-top: 0; }
+        .pc-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .pc-row-label { font-size: 16px; color: #333; font-weight: 500; }
+        .pc-row-desc { font-size: 13px; color: #888; margin-top: 2px; }
+        .switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .3s;
+            border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .switch input:checked + .slider {
+            background-color: #1a3b8c;
+        }
+        .switch input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+        .pc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px;
+        }
+        .pc-tile {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #f4f7fc;
+            border: 1px solid #e4ebf7;
+            color: #1a3b8c;
             transition: 0.2s;
+            cursor: pointer;
             touch-action: manipulation;
         }
-        .uc-changelog-btn:active { transform: scale(0.97); }
-        @media (max-width: 480px) {
-            .sidebar {
-                min-height: 150px;
-                padding: 20px 15px 15px;
-            }
-            .side-back {
-                font-size: 24px;
-                top: 12px;
-                right: 12px;
-                padding: 4px 8px;
-            }
-            .sidebar-item {
-                font-size: 15px;
-                padding: 12px 14px;
-            }
-            .main-title {
-                font-size: 26px;
-            }
-            .user-name {
-                font-size: 18px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
+        a.pc-tile,
+        a.pc-tile:visited,
+        a.pc-tile:hover {
+            text-decoration: none !important;
         }
-        @media (min-width: 768px) {
-            .sidebar {
-                min-height: 100vh;
-            }
-            .main-content {
-                min-height: 100vh;
-            }
+        .pc-tile:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(26,59,140,0.12);
+            border-color: #c9d8f5;
+        }
+        .pc-tile:active { transform: scale(0.97); }
+        .pc-tile-icon { font-size: 22px; }
+        .pc-tile-label { font-size: 15px; font-weight: bold; color: #1a3b8c; }
+        .pc-tile-desc { font-size: 12px; color: #7a869a; }
+        .pc-feed-list { display: flex; flex-direction: column; gap: 10px; }
+        .pc-feed-item {
+            background: #f4f7fc;
+            border: 1px solid #e4ebf7;
+            border-radius: 10px;
+            padding: 10px 14px;
+        }
+        .pc-feed-content { font-size: 15px; color: #333; word-break: break-word; line-height: 1.5; }
+        .pc-feed-time { font-size: 12px; color: #8a94a6; margin-top: 4px; }
+        .pc-empty { font-size: 14px; color: #8a94a6; padding: 8px 0; }
+        .pc-link-btn {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 9px 20px;
+            border-radius: 10px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 14px;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            touch-action: manipulation;
+        }
+        .pc-link-btn:hover { color: #fff; text-decoration: none; }
+        .pc-link-btn:active { transform: scale(0.97); }
+        .pc-update-ver { font-size: 16px; font-weight: bold; color: #1a3b8c; }
+        .pc-update-time { font-size: 12px; color: #8a94a6; margin-left: 8px; }
+        .pc-update-content {
+            font-size: 14px;
+            color: #555;
+            margin-top: 8px;
+            line-height: 1.7;
+            white-space: pre-line;
+            word-break: break-word;
+        }
+        .pc-logout-form { margin: 0; }
+        .pc-logout {
+            width: 100%;
+            height: 50px;
+            border: none;
+            border-radius: 14px;
+            background: #e74c3c;
+            color: #fff;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(231,76,60,0.25);
+            touch-action: manipulation;
+        }
+        .pc-logout:active { transform: scale(0.98); }
+        @media (max-width: 600px) {
+            body { padding: 60px 12px 40px; }
+            .pc-card { padding: 18px 16px; border-radius: 14px; }
+            .pc-hero { gap: 14px; }
+            .pc-avatar { width: 58px; height: 58px; font-size: 26px; }
+            .pc-name { font-size: 21px; }
+            .pc-stat { min-width: calc(50% - 6px); }
+            .back-arrow { font-size: 24px; top: 10px; left: 10px; padding: 4px 10px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
     <a href="{{ url_for('home') }}" class="back-arrow">←</a>
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-md-3 col-lg-2 sidebar">
-                <a href="{{ url_for('home') }}" class="side-back">←</a>
-                <div style="margin-top: 40px;">
-                    {% if not is_public %}
-                    <div class="sidebar-item" onclick="location.href='{{ url_for('change_pwd') }}'">修改密码</div>
-                    {% endif %}
-                    <div class="sidebar-item" onclick="location.href='{{ url_for('settings') }}'">设置</div>
+    <div class="pc-wrap">
+        <div class="pc-card pc-hero">
+            <div class="pc-avatar">{{ avatar_char }}</div>
+            <div class="pc-hero-info">
+                <div class="pc-name">
+                    {{ login_name }}
+                    {% if is_teacher %}<span class="pc-tag pc-tag-teacher">老师</span>{% endif %}
+                    {% if is_public %}<span class="pc-tag pc-tag-public">公共账号</span>{% endif %}
+                    {% if perm_active %}<span class="pc-tag pc-tag-perm">{{ perm_name }}</span>{% endif %}
                 </div>
+                <div class="pc-sub">登录账号：{{ account_text }}{% if perm_active and perm_desc %} · {{ perm_desc }}{% endif %}</div>
             </div>
-            <div class="col-md-9 col-lg-10 main-content">
-                <div class="main-title">个人中心</div>
-                <div class="user-name">当前登录：{{ login_name }}</div>
-                {% if not is_public %}
-                <div class="privacy-status {{ 'hidden' if is_hidden else 'visible' }}">
-                    当前档案状态：{{ '🔒 已隐藏' if is_hidden else '👀 公开' }}
+            <div class="pc-stats">
+                <div class="pc-stat">
+                    <div class="pc-stat-label">档案状态</div>
+                    <div class="pc-stat-value">{% if is_public %}公共账号{% elif is_hidden %}🔒 已隐藏{% else %}👀 公开{% endif %}</div>
                 </div>
-                {% endif %}
-                <a href="{{ url_for('changelog') }}" class="uc-changelog-btn">更新日志</a>
+                <div class="pc-stat">
+                    <div class="pc-stat-label">界面主题</div>
+                    <div class="pc-stat-value">{{ '🌙 深色' if dark_mode else '☀️ 浅色' }}</div>
+                </div>
+                <div class="pc-stat">
+                    <div class="pc-stat-label">权限等级</div>
+                    <div class="pc-stat-value">{{ perm_name if perm_active else '普通用户' }}</div>
+                </div>
+                <div class="pc-stat">
+                    <div class="pc-stat-label">我的反馈</div>
+                    <div class="pc-stat-value">{{ (my_feedback_total ~ ' 条') if has_feedback_access else '—' }}</div>
+                </div>
             </div>
         </div>
+
+        <div class="pc-card">
+            <div class="pc-title">偏好设置</div>
+            <form action="{{ url_for('do_settings') }}" method="post">
+                <input type="hidden" name="back" value="user">
+                {% if not is_public %}
+                <div class="pc-row">
+                    <div>
+                        <div class="pc-row-label">师生档案</div>
+                        <div class="pc-row-desc">{{ '当前已隐藏，其他同学看不到你的档案' if is_hidden else '当前公开，其他同学可以查看你的档案' }}</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="privacy" {% if is_hidden %}checked{% endif %} onchange="this.form.submit()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                {% endif %}
+                <div class="pc-row">
+                    <div>
+                        <div class="pc-row-label">深色模式</div>
+                        <div class="pc-row-desc">{{ '🌙 已开启深色主题' if dark_mode else '☀️ 当前为浅色主题' }}</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="dark_mode" {% if dark_mode %}checked{% endif %} onchange="this.form.submit()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </form>
+        </div>
+
+        <div class="pc-card">
+            <div class="pc-title">快捷功能</div>
+            <div class="pc-grid">
+                {% if not is_public %}
+                <a class="pc-tile" href="{{ url_for('change_pwd') }}">
+                    <span class="pc-tile-icon">🔑</span>
+                    <span class="pc-tile-label">修改密码</span>
+                    <span class="pc-tile-desc">更换登录密码</span>
+                </a>
+                {% endif %}
+                <a class="pc-tile" href="{{ url_for('settings') }}">
+                    <span class="pc-tile-icon">⚙️</span>
+                    <span class="pc-tile-label">设置</span>
+                    <span class="pc-tile-desc">隐私与深色模式</span>
+                </a>
+                <a class="pc-tile" href="{{ url_for('changelog') }}">
+                    <span class="pc-tile-icon">📢</span>
+                    <span class="pc-tile-label">更新日志</span>
+                    <span class="pc-tile-desc">查看网站更新记录</span>
+                </a>
+                <a class="pc-tile" href="{{ url_for('more') }}">
+                    <span class="pc-tile-icon">🧩</span>
+                    <span class="pc-tile-label">更多功能</span>
+                    <span class="pc-tile-desc">全部功能入口</span>
+                </a>
+                {% if has_feedback_access %}
+                <a class="pc-tile" href="{{ url_for('upload_page', mode='feedback') }}">
+                    <span class="pc-tile-icon">📝</span>
+                    <span class="pc-tile-label">意见反馈</span>
+                    <span class="pc-tile-desc">提交你的建议</span>
+                </a>
+                {% endif %}
+                <a class="pc-tile" href="{{ url_for('home') }}">
+                    <span class="pc-tile-icon">🏠</span>
+                    <span class="pc-tile-label">返回首页</span>
+                    <span class="pc-tile-desc">回到主页</span>
+                </a>
+            </div>
+        </div>
+
+        {% if latest_update %}
+        <div class="pc-card">
+            <div class="pc-title">最新公告</div>
+            <div>
+                <span class="pc-update-ver">{{ latest_update.version or (latest_update.title or '更新日志') }}</span>
+                {% if latest_update.time %}<span class="pc-update-time">{{ latest_update.time }}</span>{% endif %}
+            </div>
+            {% if latest_update.version and latest_update.title and latest_update.title != latest_update.version %}
+            <div class="pc-sub" style="margin-top: 4px;">{{ latest_update.title }}</div>
+            {% endif %}
+            {% if update_excerpt %}
+            <div class="pc-update-content">{{ update_excerpt }}</div>
+            {% endif %}
+            <a class="pc-link-btn" href="{{ url_for('changelog') }}">查看完整更新日志</a>
+        </div>
+        {% endif %}
+
+        {% if has_feedback_access %}
+        <div class="pc-card">
+            <div class="pc-title">我的反馈</div>
+            {% if my_feedback %}
+            <div class="pc-feed-list">
+                {% for f in my_feedback %}
+                <div class="pc-feed-item">
+                    <div class="pc-feed-content">{{ f.content }}</div>
+                    {% if f.time_str %}<div class="pc-feed-time">{{ f.time_str }}</div>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% if my_feedback_total > my_feedback|length %}
+            <div class="pc-empty">仅显示最近 {{ my_feedback|length }} 条，共 {{ my_feedback_total }} 条</div>
+            {% endif %}
+            {% else %}
+            <div class="pc-empty">你还没有提交过反馈</div>
+            {% endif %}
+            <a class="pc-link-btn" href="{{ url_for('upload_page', mode='feedback') }}">去提交反馈</a>
+        </div>
+        {% endif %}
+
+        <form class="pc-logout-form" action="{{ url_for('logout') }}" method="get" data-confirm="确定要退出登录吗？">
+            <button type="submit" class="pc-logout">退出登录</button>
+        </form>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt)
 
-# ====================== 更新日志页面（V2.5.2） ======================
+
+# ====================== 更新日志页面（V2.5.3） ======================
 @app.route('/update_log')
 @login_required
 def changelog():
@@ -5371,7 +6163,9 @@ def changelog():
         'import_fail': '导入失败：没有读取到 GitHub 最新发布',
         'invalid': '请填写更新内容后再保存',
     }
-    msg_text = msg_map.get(request.args.get('msg', ''), '')
+    msg_code = request.args.get('msg', '')
+    msg_text = msg_map.get(msg_code, '')
+    msg_type = 'err' if msg_code in ('refreshed_fail', 'refreshed_stale', 'import_fail', 'invalid') else 'ok'
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -5468,7 +6262,7 @@ def changelog():
     <div class="cl-wrap">
         <div class="cl-card">
             <h1 class="cl-title">更新日志</h1>
-            {% if msg_text %}<div class="cl-msg">{{ msg_text }}</div>{% endif %}
+            {% if msg_text %}<div data-ui-toast="{{ msg_type }}" hidden>{{ msg_text }}</div>{% endif %}
 
             {% if latest %}
             <div class="cl-latest">
@@ -5514,8 +6308,8 @@ def changelog():
                     <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 v2.5.2+20261219）<input type="text" name="version" placeholder="v2.5.2+20261219"></label>
-                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.2 更新提示"></label>
+                            <label>版本号（如 v2.5.3）<input type="text" name="version" placeholder="v2.5.3"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.3 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
                         <div><button type="submit" class="cl-btn">保存更新日志</button></div>
@@ -5549,7 +6343,7 @@ def changelog():
                                 <div><button type="submit" class="cl-btn small">保存修改</button></div>
                             </form>
                         </details>
-                        <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" onsubmit="return confirm('确定删除这条更新日志吗？');">
+                        <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" data-confirm="确定删除这条更新日志吗？">
                             <input type="hidden" name="act" value="delete">
                             <input type="hidden" name="id" value="{{ e.id }}">
                             <button type="submit" class="cl-btn danger small">删除</button>
@@ -5559,7 +6353,7 @@ def changelog():
                 </div>
                 {% endfor %}
                 {% if is_manager %}
-                <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" onsubmit="return confirm('确定清空所有手动写入的更新日志吗？');">
+                <form class="cl-inline" method="post" action="{{ url_for('changelog_action') }}" data-confirm="确定清空所有手动写入的更新日志吗？">
                     <input type="hidden" name="act" value="clear">
                     <button type="submit" class="cl-btn danger small">清空全部手动日志</button>
                 </form>
@@ -5571,7 +6365,7 @@ def changelog():
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, is_manager=is_manager, latest=latest,
-       history=history, update_github_enabled=update_github_enabled, msg_text=msg_text,
+       history=history, update_github_enabled=update_github_enabled, msg_text=msg_text, msg_type=msg_type,
        dark_mode_css=dark_mode_css)
 
 
@@ -5685,7 +6479,7 @@ def upload_page():
             if is_admin or (uname == login_name and delta < 120):
                 del_btn = (
                     f'<form action="/del_feed/{fid}" method="post" style="display:inline" '
-                    f'onsubmit="return confirm(\'确定删除该反馈吗？\')">'
+                    f'data-confirm="确定删除该反馈吗？">'
                     f'<button type="submit" class="btn btn-danger btn-sm ms-2">删除</button></form>'
                 )
             else:
@@ -5963,6 +6757,60 @@ def upload_page():
             color: #1a3b8c;
             margin-left: 10px;
         }
+        .selected-files {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border: 1px solid #dbe6f7;
+            border-radius: 10px;
+            background: #f8fbff;
+            text-align: left;
+        }
+        .selected-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #1a3b8c;
+        }
+        .clear-btn {
+            border: none;
+            background: none;
+            color: #c0392b;
+            font-size: 13px;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+        .selected-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 0;
+            border-top: 1px dashed #e1e9f7;
+            margin-top: 6px;
+            font-size: 13px;
+        }
+        .selected-item .sel-name {
+            flex: 1;
+            min-width: 0;
+            color: #333;
+            word-break: break-all;
+        }
+        .selected-item .sel-size {
+            color: #888;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .sel-del {
+            flex-shrink: 0;
+            border: 1px solid #e3b5b5;
+            background: #fff5f5;
+            color: #c0392b;
+            border-radius: 6px;
+            padding: 3px 9px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .sel-del:active { background: #fde8e8; }
         .toast-custom {
             position: fixed;
             top: 20px;
@@ -6007,12 +6855,19 @@ def upload_page():
         <div id="uploadPanel"{% if mode == 'feedback' %} style="display:none;"{% endif %}>
             <form action="{{ url_for('do_upload') }}" method="post" enctype="multipart/form-data" id="uploadForm">
                 <div class="drop-zone" id="dropZone">
-                    <input class="drop-input" type="file" name="file" id="fileInput" accept=".png,.jpg,.jpeg,.txt,.pdf,.doc,.docx,.ppt,.pptx,.zip" required>
+                    <input class="drop-input" type="file" name="files" id="fileInput" multiple>
                     <div class="drop-inner">
                         <div class="drop-icon">📂</div>
-                        <div class="drop-text">点击选择文件，或将文件拖到网页任意位置</div>
-                        <div class="drop-hint" id="fileNameHint">支持 png、jpg、jpeg、txt、pdf、doc、docx、ppt、pptx、zip，最大 1MB</div>
+                        <div class="drop-text">点击选择文件，或将文件拖到网页任意位置（可多选）</div>
+                        <div class="drop-hint" id="fileNameHint">格式不限，单个文件最大 1MB，可同时选择多个文件</div>
                     </div>
+                </div>
+                <div class="selected-files" id="selectedFiles" style="display:none;">
+                    <div class="selected-head">
+                        <span>已选择 <b id="selectedCount">0</b> 个文件</span>
+                        <button type="button" class="clear-btn" id="clearSelected">清空已选</button>
+                    </div>
+                    <div class="selected-list" id="selectedList"></div>
                 </div>
                 <button class="btn-submit" type="submit">上传</button>
             </form>
@@ -6025,8 +6880,8 @@ def upload_page():
                         <span class="name">{{ f.name }}</span>
                         <span class="meta">{{ f.size }}KB &nbsp; {{ f.time }}</span>
                         <span>
-                            <a href="/static/wenjian/{{ f.name }}" target="_blank">查看</a>
-                            <a href="/static/wenjian/{{ f.name }}" download>下载</a>
+                            <a href="{{ url_for('static', filename='wenjian/' ~ f.name) }}" target="_blank">查看</a>
+                            <a href="{{ url_for('static', filename='wenjian/' ~ f.name) }}" download="{{ f.name }}">下载</a>
                         </span>
                     </div>
                     {% endfor %}
@@ -6068,7 +6923,7 @@ def upload_page():
         <div class="page-drop-box">
             <div class="page-drop-icon">📤</div>
             <div class="page-drop-title">松开鼠标，自动选择文件</div>
-            <div class="page-drop-sub">支持 png、jpg、txt、pdf、Word、PPT、zip，最大 1MB</div>
+            <div class="page-drop-sub">格式不限，单个文件最大 1MB，支持多选</div>
         </div>
     </div>
 
@@ -6091,59 +6946,98 @@ def upload_page():
             try { history.replaceState({}, '', on ? '/upload?mode=feedback' : '/upload'); } catch (e) {}
         }
 
-        // ===== 拖拽上传：拖到网页任意位置即可自动选择文件 =====
+        // ===== 多文件选择、拖拽与已选文件管理 =====
         (function() {
             const dropZone = document.getElementById('dropZone');
             const fileInput = document.getElementById('fileInput');
             const fileNameHint = document.getElementById('fileNameHint');
             const modeToggle = document.getElementById('modeToggle');
             const dropMask = document.getElementById('pageDropMask');
+            const uploadForm = document.getElementById('uploadForm');
+            const selectedBox = document.getElementById('selectedFiles');
+            const selectedList = document.getElementById('selectedList');
+            const selectedCount = document.getElementById('selectedCount');
+            const clearBtn = document.getElementById('clearSelected');
             if (!dropZone || !fileInput) return;
 
             const defaultHint = fileNameHint ? fileNameHint.textContent : '';
             const MAX_SIZE = 1024 * 1024;
-            const ALLOWED_EXT = ['png', 'jpg', 'jpeg', 'txt', 'pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'];
+            let selectedFiles = [];
             let dragDepth = 0;
 
-            function fileExt(name) {
-                const i = (name || '').lastIndexOf('.');
-                return i >= 0 ? name.slice(i + 1).toLowerCase() : '';
+            function formatSize(bytes) {
+                if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + 'MB';
+                return (bytes / 1024).toFixed(1) + 'KB';
             }
-            function showFileName() {
-                if (!fileNameHint) return;
-                if (fileInput.files && fileInput.files.length > 0) {
-                    const f = fileInput.files[0];
-                    const sizeKB = (f.size / 1024).toFixed(1);
-                    fileNameHint.textContent = '已选择：' + f.name + '（' + sizeKB + 'KB）';
-                    fileNameHint.style.color = '#1a3b8c';
-                } else {
-                    fileNameHint.textContent = defaultHint;
-                    fileNameHint.style.color = '#777';
-                }
+            function fileKey(f) {
+                return [f.name, f.size, f.lastModified].join('|');
             }
-            function validateFile(f) {
-                if (!f) return false;
-                if (ALLOWED_EXT.indexOf(fileExt(f.name)) === -1) {
-                    showToast('不支持的文件类型');
-                    return false;
-                }
-                if (f.size > MAX_SIZE) {
-                    showToast('文件过大，最大 1MB');
-                    return false;
-                }
-                return true;
-            }
-            function selectFile(f) {
-                if (!validateFile(f)) return false;
+            function syncInput() {
                 try {
                     const dt = new DataTransfer();
-                    dt.items.add(f);
+                    for (let i = 0; i < selectedFiles.length; i++) dt.items.add(selectedFiles[i]);
                     fileInput.files = dt.files;
-                } catch (e) {
-                    showToast('当前浏览器不支持拖拽选择，请点击选择文件');
-                    return false;
+                } catch (e) {}
+            }
+            function renderSelected() {
+                if (!selectedBox || !selectedList || !selectedCount) return;
+                selectedList.innerHTML = '';
+                selectedCount.textContent = String(selectedFiles.length);
+                selectedBox.style.display = selectedFiles.length ? 'block' : 'none';
+                if (fileNameHint) {
+                    if (selectedFiles.length) {
+                        fileNameHint.textContent = '已选择 ' + selectedFiles.length + ' 个文件（格式不限，单个最大 1MB）';
+                        fileNameHint.style.color = '#1a3b8c';
+                    } else {
+                        fileNameHint.textContent = defaultHint;
+                        fileNameHint.style.color = '#777';
+                    }
                 }
-                showFileName();
+                selectedFiles.forEach(function(f, idx) {
+                    const row = document.createElement('div');
+                    row.className = 'selected-item';
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'sel-name';
+                    nameEl.textContent = f.name;
+                    const sizeEl = document.createElement('span');
+                    sizeEl.className = 'sel-size';
+                    sizeEl.textContent = formatSize(f.size);
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'sel-del';
+                    delBtn.textContent = '删除';
+                    delBtn.title = '移除该文件';
+                    delBtn.addEventListener('click', function() {
+                        selectedFiles.splice(idx, 1);
+                        syncInput();
+                        renderSelected();
+                    });
+                    row.appendChild(nameEl);
+                    row.appendChild(sizeEl);
+                    row.appendChild(delBtn);
+                    selectedList.appendChild(row);
+                });
+            }
+            // 加入待上传列表；超过 1MB 的文件跳过并提示（格式不限）
+            function addFiles(fileList) {
+                let added = 0;
+                let tooLarge = 0;
+                const exists = {};
+                selectedFiles.forEach(function(f) { exists[fileKey(f)] = true; });
+                for (let i = 0; i < fileList.length; i++) {
+                    const f = fileList[i];
+                    if (!f) continue;
+                    if (f.size > MAX_SIZE) { tooLarge++; continue; }
+                    const k = fileKey(f);
+                    if (exists[k]) continue;
+                    exists[k] = true;
+                    selectedFiles.push(f);
+                    added++;
+                }
+                if (tooLarge > 0) showToast('已跳过 ' + tooLarge + ' 个超过 1MB 的文件（单个最大 1MB）');
+                return added;
+            }
+            function switchToUpload() {
                 if (modeToggle && modeToggle.checked) {
                     modeToggle.checked = false;
                     toggleMode();
@@ -6151,17 +7045,43 @@ def upload_page():
                 try {
                     dropZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 } catch (e) {
-                    dropZone.scrollIntoView();
+                    try { dropZone.scrollIntoView(); } catch (err) {}
                 }
-                return true;
+            }
+            function acceptDroppedFiles(files) {
+                if (!files || files.length === 0) return;
+                const added = addFiles(files);
+                syncInput();
+                renderSelected();
+                if (added > 0 || (modeToggle && modeToggle.checked)) switchToUpload();
             }
 
+            // 点击选择（可多选）：追加到已选列表
             fileInput.addEventListener('change', function() {
-                if (fileInput.files && fileInput.files.length > 0 && !validateFile(fileInput.files[0])) {
-                    fileInput.value = '';
+                if (fileInput.files && fileInput.files.length > 0) {
+                    addFiles(fileInput.files);
+                    syncInput();
+                    renderSelected();
                 }
-                showFileName();
             });
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function() {
+                    selectedFiles = [];
+                    syncInput();
+                    renderSelected();
+                });
+            }
+            if (uploadForm) {
+                uploadForm.addEventListener('submit', function(e) {
+                    if (!selectedFiles.length) {
+                        e.preventDefault();
+                        showToast('请先选择文件');
+                        return;
+                    }
+                    syncInput();
+                });
+            }
 
             function isFileDrag(e) {
                 const dt = e.dataTransfer;
@@ -6180,7 +7100,6 @@ def upload_page():
                 if (dropMask) dropMask.classList.remove('show');
                 dropZone.classList.remove('dragover');
             }
-
             window.addEventListener('dragenter', function(e) {
                 if (!isFileDrag(e)) return;
                 e.preventDefault();
@@ -6203,11 +7122,15 @@ def upload_page():
                 if (!isFileDrag(e)) return;
                 e.preventDefault();
                 hideMask();
-                const files = e.dataTransfer && e.dataTransfer.files;
-                if (!files || files.length === 0) return;
-                selectFile(files[0]);
+                acceptDroppedFiles(e.dataTransfer && e.dataTransfer.files);
             });
             window.addEventListener('blur', hideMask);
+
+            // 初始化（浏览器记住的已选文件也同步显示）
+            if (fileInput.files && fileInput.files.length > 0) {
+                addFiles(fileInput.files);
+            }
+            renderSelected();
         })();
         const maxLen = 200;
         const input = document.getElementById('feedInput');
@@ -6225,11 +7148,16 @@ def upload_page():
         if (urlParams.get('toast') === 'upload') {
             showToast('上传成功');
             window.history.replaceState({}, '', '/upload');
+        } else if (urlParams.get('toast') === 'part') {
+            const okN = urlParams.get('ok') || '0';
+            const failN = urlParams.get('fail') || '0';
+            showToast('成功上传 ' + okN + ' 个，' + failN + ' 个超过 1MB 已跳过');
+            window.history.replaceState({}, '', '/upload');
         } else if (urlParams.get('toast') === 'feedback') {
             showToast('反馈成功');
             window.history.replaceState({}, '', '/upload?mode=feedback');
         } else if (urlParams.get('toast') === 'err') {
-            showToast('上传失败：文件类型或大小不符合要求（最大 1MB）');
+            showToast('上传失败：没有可上传的文件或文件超过 1MB');
             window.history.replaceState({}, '', '/upload');
         }
     </script>
@@ -6241,46 +7169,53 @@ def upload_page():
 @login_required
 @require_perm(3)
 def do_upload():
-    if 'file' not in request.files:
+    # 支持多选：优先取 files，兼容旧的单文件字段 file
+    uploads = [f for f in (request.files.getlist('files') + request.files.getlist('file')) if f and f.filename]
+    if not uploads:
         return redirect(url_for('upload_page', toast='err'))
-    f = request.files['file']
-    if not f or not f.filename:
-        return redirect(url_for('upload_page', toast='err'))
-    if not allowed_file(f.filename):
-        return redirect(url_for('upload_page', toast='err'))
-    # 检查大小（最大 1MB）
-    f.seek(0, os.SEEK_END)
-    size = f.tell()
-    f.seek(0)
-    if size > MAX_UPLOAD_SIZE:
-        return redirect(url_for('upload_page', toast='err'))
-    # 保存：文件名只保留安全字符，扩展名单独保留，避免路径穿越
-    original = f.filename or ''
-    ext = os.path.splitext(original)[1].lower()
-    if ext not in {'.' + e for e in ALLOWED_EXTENSIONS}:
-        return redirect(url_for('upload_page', toast='err'))
-    stem = secure_filename(os.path.splitext(original)[0]) or f"upload_{uuid.uuid4().hex[:12]}"
-    filename = stem + ext
-    # 避免重名：如果存在则加后缀
-    base, ext = os.path.splitext(filename)
-    save_path = os.path.join(UPLOAD_FOLDER, filename)
-    if os.path.exists(save_path):
-        filename = f"{base}_{uuid.uuid4().hex[:6]}{ext}"
-        save_path = os.path.join(UPLOAD_FOLDER, filename)
-    # 双保险：最终路径必须仍在上传目录内
+    saved = 0
+    failed = 0
     upload_root = os.path.abspath(UPLOAD_FOLDER)
-    try:
-        inside = os.path.commonpath([upload_root, os.path.abspath(save_path)]) == upload_root
-    except ValueError:
-        inside = False
-    if not inside:
+    for f in uploads:
+        # 检查大小（单个最大 1MB，格式不限）
+        try:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(0)
+        except Exception:
+            failed += 1
+            continue
+        if size > MAX_UPLOAD_SIZE:
+            failed += 1
+            continue
+        original = f.filename or ''
+        filename = _clean_upload_filename(original)
+        # 避免重名：如果存在则加后缀
+        base, ext = os.path.splitext(filename)
+        save_path = os.path.join(UPLOAD_FOLDER, filename)
+        if os.path.exists(save_path):
+            filename = f"{base}_{uuid.uuid4().hex[:6]}{ext}"
+            save_path = os.path.join(UPLOAD_FOLDER, filename)
+        # 双保险：最终路径必须仍在上传目录内
+        try:
+            inside = os.path.commonpath([upload_root, os.path.abspath(save_path)]) == upload_root
+        except ValueError:
+            inside = False
+        if not inside:
+            failed += 1
+            continue
+        try:
+            f.save(save_path)
+            saved += 1
+        except Exception as e:
+            logging.error(f"[上传] 保存文件失败: {e}")
+            failed += 1
+    if saved == 0:
         return redirect(url_for('upload_page', toast='err'))
-    try:
-        f.save(save_path)
-    except Exception as e:
-        logging.error(f"[上传] 保存文件失败: {e}")
-        return redirect(url_for('upload_page', toast='err'))
+    if failed > 0:
+        return redirect(url_for('upload_page', toast='part', ok=saved, fail=failed))
     return redirect(url_for('upload_page', toast='upload'))
+
 
 @app.route('/do_feedback', methods=['POST'])
 @login_required
@@ -6540,6 +7475,8 @@ def do_settings():
     dark_mode_preferences[login_kaohao] = (request.form.get('dark_mode') == 'on')
     append_state_event('privacy', kaohao=login_kaohao, value=privacy_settings[login_kaohao])
     append_state_event('dark', kaohao=login_kaohao, value=dark_mode_preferences[login_kaohao])
+    if request.form.get('back') == 'user':
+        return redirect(url_for('user'))
     return redirect(url_for('settings'))
 
 @app.route('/logout')
@@ -6660,7 +7597,7 @@ def do_register():
     return redirect(url_for('login_page'))
 
 
-# ====================== 同学照片（/txzp）图片列表 ======================
+# ====================== 照片（/txzp）图片列表 ======================
 # 照片数量不写死：只要 static 目录里有以 mzxw_txzp 开头的图片（jpg/png 等任意图片格式），
 # 就显示为一张照片；有几张显示几张，不按编号去重。按文件名中的数字排序，无数字的排在后面。
 _TXZP_IMG_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'jfif', 'avif'}
@@ -6814,15 +7751,15 @@ def txzp():
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
-    <div class="page-title">同学照片</div>
+    <a href="{{ url_for('more') }}" class="back-arrow">←</a>
+    <div class="page-title">照片</div>
     <div class="page-sub"><red>注意：本页面所有内容均为收集而来。</red></div>
     <div class="photo-grid" id="photoGrid">
         {% for p in txzp_photos %}
-        <img src="{{ url_for('static', filename=p.file) }}" alt="同学照片 {{ p.label }}" loading="lazy" onclick="viewPhoto(this)" onerror="this.style.display='none'">
+        <img src="{{ url_for('static', filename=p.file) }}" alt="照片 {{ p.label }}" loading="lazy" onclick="viewPhoto(this)" onerror="this.style.display='none'">
         {% endfor %}
         {% if not txzp_photos %}
-        <div class="photo-empty">暂无同学照片</div>
+        <div class="photo-empty">暂无照片</div>
         {% endif %}
     </div>
     <script>
@@ -6951,6 +7888,488 @@ def txzp():
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css, txzp_photos=txzp_photos)
 
+
+# ====================== 视频（/txsp）列表 ======================
+# 视频数量不写死：只要 static 目录里有以 mzxw_txsp 开头的视频文件（mp4/webm 等），
+# 就显示为一个视频；有几个显示几个，按文件名中的数字排序，无数字的排在后面。
+_TXSP_VIDEO_EXTS = {'mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v'}
+
+
+def list_txsp_videos():
+    folder = app.static_folder or 'static'
+    if not os.path.isabs(folder):
+        folder = os.path.join(app.root_path, folder)
+    try:
+        names = os.listdir(folder)
+    except Exception:
+        names = []
+    files = []
+    for fn in names:
+        if not fn.lower().startswith('mzxw_txsp'):
+            continue
+        if os.path.splitext(fn)[1][1:].lower() not in _TXSP_VIDEO_EXTS:
+            continue
+        try:
+            if not os.path.isfile(os.path.join(folder, fn)):
+                continue
+        except Exception:
+            continue
+        files.append(fn)
+
+    def _sort_key(fn):
+        m = re.search(r'(\d+)', fn[len('mzxw_txsp'):])
+        return (0, int(m.group(1)), fn.lower()) if m else (1, 0, fn.lower())
+
+    files.sort(key=_sort_key)
+    return [{'file': fn, 'label': i + 1} for i, fn in enumerate(files)]
+
+
+@app.route('/txsp')
+@login_required
+@require_perm(3)
+def txsp():
+    dark_mode = get_user_dark_mode(session.get('login_kaohao', ''))
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    txsp_videos = list_txsp_videos()
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>每周新闻</title>
+    <link href="{{ bootstrap_css }}" rel="stylesheet">
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            min-height: 100vh;
+            padding: 70px 20px 40px;
+            position: relative;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .back-arrow {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 28px;
+            color: #1a3b8c;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: 0.2s;
+            text-decoration: none;
+            touch-action: manipulation;
+        }
+        .back-arrow:active {
+            background: rgba(26,59,140,0.15);
+        }
+        .page-title {
+            text-align: center;
+            font-size: 30px;
+            font-weight: bold;
+            color: #1a3b8c;
+            margin: 0 0 8px;
+        }
+        .page-sub {
+            text-align: center;
+            color: #7a8aa0;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+        .video-grid {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 14px;
+        }
+        .video-card {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.10);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            touch-action: manipulation;
+            outline: none;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(0,0,0,0.16);
+        }
+        .video-card:active {
+            transform: scale(0.97);
+        }
+        .video-card video {
+            display: block;
+            width: 100%;
+            height: 170px;
+            object-fit: cover;
+            background: #000;
+            pointer-events: none;
+        }
+        .play-badge {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        .play-badge span {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.55);
+            color: #fff;
+            font-size: 18px;
+            line-height: 48px;
+            text-align: center;
+            padding-left: 4px;
+            box-sizing: border-box;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+        }
+        .video-label {
+            position: absolute;
+            left: 10px;
+            bottom: 8px;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+            pointer-events: none;
+        }
+        .photo-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #7a8aa0;
+            font-size: 15px;
+            padding: 40px 0;
+        }
+        @media (max-width: 480px) {
+            body {
+                padding: 56px 12px 30px;
+            }
+            .page-title {
+                font-size: 24px;
+            }
+            .back-arrow {
+                font-size: 24px;
+                top: 12px;
+                left: 12px;
+                padding: 4px 10px;
+            }
+            .video-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            .video-card video {
+                height: 200px;
+            }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('more') }}" class="back-arrow">←</a>
+    <div class="page-title">视频</div>
+    <div class="page-sub"><red>注意：本页面所有内容均为收集而来。</red></div>
+    <div class="video-grid" id="videoGrid">
+        {% for v in txsp_videos %}
+        <div class="video-card" data-src="{{ url_for('static', filename=v.file) }}" role="button" tabindex="0" aria-label="播放视频 {{ v.label }}" onclick="viewVideo(this)" onkeydown="if(event.key==='Enter'){viewVideo(this);}">
+            <video src="{{ url_for('static', filename=v.file) }}" preload="none" muted playsinline></video>
+            <div class="play-badge"><span>▶</span></div>
+            <div class="video-label">视频 {{ v.label }}</div>
+        </div>
+        {% endfor %}
+        {% if not txsp_videos %}
+        <div class="photo-empty">暂无视频</div>
+        {% endif %}
+    </div>
+    <script>
+        function viewVideo(card) {
+            var src = card.getAttribute('data-src');
+            if (!src) { return; }
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+            var video = document.createElement('video');
+            video.src = src;
+            video.controls = true;
+            video.autoplay = true;
+            video.playsInline = true;
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
+            video.style.cssText = 'max-width:100%;max-height:100%;width:auto;height:auto;border-radius:10px;background:#000;box-shadow:0 8px 40px rgba(0,0,0,0.6);outline:none;';
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.textContent = '✕';
+            closeBtn.setAttribute('aria-label', '关闭');
+            closeBtn.style.cssText = 'position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:20px;line-height:42px;text-align:center;cursor:pointer;';
+            var prevBodyOverflow = document.body.style.overflow;
+            var prevHtmlOverflow = document.documentElement.style.overflow;
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+            function close() {
+                try { video.pause(); } catch (e) {}
+                video.removeAttribute('src');
+                try { video.load(); } catch (e) {}
+                document.body.style.overflow = prevBodyOverflow;
+                document.documentElement.style.overflow = prevHtmlOverflow;
+                window.removeEventListener('keydown', onKey);
+                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            }
+            function onKey(e) {
+                if (e.key === 'Escape' || e.keyCode === 27) { close(); }
+            }
+            closeBtn.onclick = function (e) { e.stopPropagation(); close(); };
+            overlay.onclick = function (e) { if (e.target === overlay) { close(); } };
+            window.addEventListener('keydown', onKey);
+            overlay.appendChild(video);
+            overlay.appendChild(closeBtn);
+            document.body.appendChild(overlay);
+            try { var p = video.play(); if (p && p.catch) { p.catch(function () {}); } } catch (e) {}
+        }
+    </script>
+</body>
+</html>
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css, txsp_videos=txsp_videos)
+
+
+@app.route('/more')
+@login_required
+@require_perm(1)
+def more():
+    login_kaohao = session.get('login_kaohao', '')
+    perm_active = perm_system_active()
+    if perm_active:
+        perm = current_permission()
+        perm_name = PERM_LEVEL_NAMES.get(perm, '一权限')
+        can_history = perm >= 5
+    else:
+        # 权限系统生效前按旧版规则：所有登录用户可用普通功能
+        perm = 3
+        perm_name = ''
+        can_history = legacy_history_admin()
+    dark_mode = get_user_dark_mode(login_kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>每周新闻</title>
+    <link href="{{ bootstrap_css }}" rel="stylesheet">
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .more-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 18px;
+            padding: 80px 20px 50px;
+        }
+        .back-arrow {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 28px;
+            line-height: 1;
+            color: #1a3b8c;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: 0.2s;
+            text-decoration: none;
+            touch-action: manipulation;
+        }
+        .back-arrow:active {
+            background: rgba(26,59,140,0.15);
+        }
+        .page-title {
+            font-size: 32px;
+            font-weight: bold;
+            color: #1a3b8c;
+            text-align: center;
+            margin: 0 0 4px;
+        }
+        .perm-badge {
+            display: inline-block;
+            padding: 5px 16px;
+            border-radius: 20px;
+            background: #eef2ff;
+            color: #1a3b8c;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: -8px;
+        }
+        .menu-btn {
+            width: 100%;
+            max-width: 320px;
+            height: 56px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 16px;
+            background: #1a3b8c;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .menu-btn:active {
+            transform: scale(0.97);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .menu-btn.locked {
+            background: #8a9bb8;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        .perm-mask {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 99999;
+        }
+        .perm-mask.show { display: flex; }
+        .perm-dialog {
+            background: #fff;
+            border-radius: 16px;
+            max-width: 340px;
+            width: 100%;
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: 0 14px 44px rgba(0,0,0,0.25);
+        }
+        .perm-dialog h3 {
+            margin: 0 0 10px;
+            font-size: 19px;
+            font-weight: 700;
+            color: #e74c3c;
+        }
+        .perm-dialog p {
+            margin: 0 0 20px;
+            font-size: 15px;
+            color: #333;
+            line-height: 1.7;
+        }
+        .perm-dialog button {
+            width: 100%;
+            height: 44px;
+            border: none;
+            border-radius: 10px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .perm-dialog button:active { transform: scale(0.97); }
+        @media (max-width: 480px) {
+            .more-wrap {
+                padding: 70px 15px 40px;
+                gap: 15px;
+            }
+            .back-arrow {
+                font-size: 24px;
+                top: 12px;
+                left: 12px;
+                padding: 4px 10px;
+            }
+            .page-title {
+                font-size: 26px;
+            }
+            .menu-btn {
+                height: 50px;
+                font-size: 16px;
+                max-width: 280px;
+            }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
+    <div class="more-wrap">
+        <div class="page-title">更多功能</div>
+        {% if perm_active %}<div class="perm-badge">当前权限：{{ perm_name }}</div>{% endif %}
+        {% if perm >= 3 %}
+        <button class="menu-btn" onclick="location.href='{{ url_for('txsp') }}'">视频</button>
+        <button class="menu-btn" onclick="location.href='{{ url_for('txzp') }}'">照片</button>
+        <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件与反馈</button>
+        {% else %}
+        <button class="menu-btn locked" onclick="showNoPerm()">视频 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">照片 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">文件与反馈 🔒</button>
+        {% endif %}
+        {% if perm >= 2 %}
+        <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
+        <button class="menu-btn" onclick="location.href='{{ url_for('xian') }}'">闲得慌</button>
+        {% else %}
+        <button class="menu-btn locked" onclick="showNoPerm()">软件下载 🔒</button>
+        <button class="menu-btn locked" onclick="showNoPerm()">闲得慌 🔒</button>
+        {% endif %}
+        {% if can_history %}
+        <button class="menu-btn" onclick="location.href='{{ url_for('history_admin') }}'">历史背诵 · 数据管理</button>
+        {% endif %}
+    </div>
+    <div class="perm-mask" id="permMask" onclick="if(event.target===this)hideNoPerm()">
+        <div class="perm-dialog">
+            <h3>无权限</h3>
+            <p>无权限，请联系管理员获取权限</p>
+            <button type="button" onclick="hideNoPerm()">我知道了</button>
+        </div>
+    </div>
+    <script>
+        function showNoPerm() {
+            document.getElementById('permMask').classList.add('show');
+        }
+        function hideNoPerm() {
+            document.getElementById('permMask').classList.remove('show');
+        }
+    </script>
+</body>
+</html>
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css, perm=perm, perm_name=perm_name, perm_active=perm_active, can_history=can_history)
+
+
 @app.route('/home')
 @login_required
 def home():
@@ -6985,6 +8404,47 @@ def home():
             update_seen[login_kaohao] = latest_update.get('key', '')
             append_state_event('update_seen', kaohao=login_kaohao, version_key=latest_update.get('key', ''))
             update_popup = latest_update
+    # 弹窗管理里的自定义弹窗：按顺序排在“更新提示”等弹窗之后弹出；
+    # 未达到显示次数的先放进队列，真正弹出时由前端调用 /api/popup_seen 记录一次。
+    admin_popup_queue = []
+    _seen_popup_map = admin_popup_seen.get(login_kaohao)
+    if not isinstance(_seen_popup_map, dict):
+        _seen_popup_map = {}
+    for _item in admin_popups:
+        _pkey = admin_popup_key(_item)
+        _ptimes = parse_admin_popup_times(_item.get('times', 1), default=1)
+        if _ptimes is None:
+            _ptimes = 1
+        try:
+            _seen_cnt = int(_seen_popup_map.get(_pkey, 0) or 0)
+        except (TypeError, ValueError):
+            _seen_cnt = 0
+        if _ptimes != -1 and _seen_cnt >= _ptimes:
+            continue
+        admin_popup_queue.append({
+            'key': _pkey,
+            'title': _item.get('title', ''),
+            'content': clamp_popup_content(_item.get('content', '')),
+        })
+    # 主页侧边栏：按权限系统的分类（一~六权限）列出各功能入口，无权限的显示锁定
+    show_super = is_super_admin()
+    sidebar_groups = []
+    for _lvl, _items in PERM_SIDEBAR_GROUPS:
+        if _lvl <= 3:
+            _allowed = perm >= _lvl
+        elif _lvl == 4:
+            _allowed = show_admin
+        elif _lvl == 5:
+            _allowed = can_history_admin
+        else:
+            _allowed = show_super
+        sidebar_groups.append({
+            'level': _lvl,
+            'name': PERM_LEVEL_NAMES.get(_lvl, ''),
+            'desc': PERM_LEVEL_DESCS.get(_lvl, ''),
+            'allowed': _allowed,
+            'items': [{'label': _label, 'url': url_for(_ep), 'allowed': _allowed} for _label, _ep in _items],
+        })
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -7201,6 +8661,51 @@ def home():
             box-shadow: 0 18px 50px rgba(0,0,0,0.28);
             text-align: left;
         }
+        /* 弹窗滚动条：默认隐藏，鼠标移到弹窗上时才显示；上下按钮改用清晰的尖角三角箭头
+           注意：不要再设置 scrollbar-width / scrollbar-color，否则 Chrome/Edge 会忽略下面的自定义滚动条样式 */
+        .update-card::-webkit-scrollbar { width: 12px; }
+        .update-card::-webkit-scrollbar-track { background: transparent; border-radius: 8px; }
+        .update-card::-webkit-scrollbar-thumb {
+            background: transparent;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+            min-height: 32px;
+        }
+        /* 默认隐藏其他滚动条按钮（双按钮组合），只保留上下两个单按钮 */
+        .update-card::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+        .update-card::-webkit-scrollbar-button:single-button {
+            display: block;
+            width: 12px;
+            height: 16px;
+            background-color: transparent;
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: 9px 7px;
+            border: none;
+        }
+        .update-card::-webkit-scrollbar-corner { background: transparent; }
+        .update-card:hover::-webkit-scrollbar-track { background: #eef2f7; }
+        .update-card:hover::-webkit-scrollbar-thumb {
+            background: #b8c4dd;
+            border: 2px solid #eef2f7;
+            background-clip: padding-box;
+        }
+        .update-card:hover::-webkit-scrollbar-thumb:hover {
+            background: #8fa3c9;
+            border: 2px solid #eef2f7;
+            background-clip: padding-box;
+        }
+        .update-card:hover::-webkit-scrollbar-button:single-button { background-color: #eef2f7; }
+        .update-card:hover::-webkit-scrollbar-button:single-button:vertical:decrement {
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='7' viewBox='0 0 9 7'%3E%3Cpath d='M4.5 0L9 7H0Z' fill='%231a3b8c'/%3E%3C/svg%3E");
+        }
+        .update-card:hover::-webkit-scrollbar-button:single-button:vertical:increment {
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='7' viewBox='0 0 9 7'%3E%3Cpath d='M0 0H9L4.5 7Z' fill='%231a3b8c'/%3E%3C/svg%3E");
+        }
+        .update-card:hover::-webkit-scrollbar-button:single-button:vertical:decrement:disabled,
+        .update-card:hover::-webkit-scrollbar-button:single-button:vertical:increment:disabled { opacity: .3; }
+        .update-card:hover::-webkit-scrollbar-corner { background: #eef2f7; }
         .update-badge {
             display: inline-block;
             font-size: 12px;
@@ -7245,6 +8750,200 @@ def home():
         }
         .update-btn.ghost { background: #f1f3f7; color: #1a3b8c; }
         .update-btn:active { transform: scale(0.97); }
+        /* ===== 主页侧边栏（权限系统分类导航，可收缩） ===== */
+        .home-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 260px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(26, 59, 140, 0.12);
+            box-shadow: 4px 0 22px rgba(26, 59, 140, 0.08);
+            z-index: 1001;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            transition: transform 0.26s ease;
+        }
+        html.sidebar-collapsed .home-sidebar { transform: translateX(-100%); }
+        html:not(.sidebar-collapsed) body { padding-left: 260px; }
+        body { transition: padding-left 0.26s ease; }
+        .hs-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 12px 8px 18px;
+            position: sticky;
+            top: 0;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 2;
+        }
+        .hs-title {
+            font-size: 17px;
+            font-weight: 800;
+            color: #1a3b8c;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .hs-title::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #1a3b8c;
+            box-shadow: 0 0 0 4px rgba(26, 59, 140, 0.14);
+        }
+        .hs-close {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 9px;
+            background: #eef2ff;
+            color: #1a3b8c;
+            font-size: 17px;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.15s;
+            font-family: inherit;
+        }
+        .hs-close:hover { background: #dde6ff; }
+        .hs-close:active { transform: scale(0.93); }
+        .hs-perm {
+            margin: 0 18px 8px;
+            font-size: 12px;
+            color: #6b7280;
+        }
+        .hs-group {
+            padding: 9px 10px 11px;
+            border-top: 1px solid rgba(26, 59, 140, 0.08);
+        }
+        .hs-group-head {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 8px 3px;
+        }
+        .hs-level {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #1a3b8c;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .hs-level::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #1a3b8c;
+            flex-shrink: 0;
+        }
+        .hs-group.locked .hs-level { color: #8a9bb8; }
+        .hs-group.locked .hs-level::before { background: #b6c2d6; }
+        .hs-desc {
+            font-size: 11.5px;
+            color: #7b879b;
+            line-height: 1.55;
+            padding: 0 8px 6px 21px;
+            word-break: break-word;
+        }
+        .hs-items { display: flex; flex-direction: column; gap: 2px; }
+        .hs-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            padding: 7px 10px 7px 21px;
+            border: none;
+            border-radius: 9px;
+            background: transparent;
+            color: #27324a;
+            font-size: 13.5px;
+            font-family: inherit;
+            text-align: left;
+            text-decoration: none !important;
+            cursor: pointer;
+            line-height: 1.4;
+            transition: background 0.15s, color 0.15s, transform 0.1s;
+        }
+        .hs-item:hover { background: #eef2ff; color: #1a3b8c; }
+        .hs-item:active { transform: scale(0.985); }
+        .hs-item.active { background: #1a3b8c; color: #fff; font-weight: 700; }
+        .hs-item.locked { color: #96a3b7; }
+        .hs-item.locked:hover { background: #f3f5f9; color: #8a9bb8; }
+        .hs-lock { font-size: 12px; line-height: 1; flex-shrink: 0; }
+        .sidebar-fab {
+            display: none;
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1002;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 12px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 18px rgba(26, 59, 140, 0.32);
+            transition: 0.15s;
+            font-family: inherit;
+        }
+        .sidebar-fab:hover { background: #2249a8; }
+        .sidebar-fab:active { transform: scale(0.94); }
+        html.sidebar-collapsed .sidebar-fab { display: flex; }
+        .sidebar-backdrop { display: none; }
+        /* 侧边栏滚动条 */
+        .home-sidebar::-webkit-scrollbar { width: 8px; }
+        .home-sidebar::-webkit-scrollbar-track { background: transparent; }
+        .home-sidebar::-webkit-scrollbar-thumb { background: #cdd6e6; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+        .home-sidebar:hover::-webkit-scrollbar-thumb { background: #a9b8d2; border: 2px solid transparent; background-clip: padding-box; }
+        {% if dark_mode %}
+        .home-sidebar { background: rgba(32, 32, 54, 0.96); border-right-color: rgba(255,255,255,0.08); box-shadow: 4px 0 24px rgba(0,0,0,0.45); }
+        .hs-head { background: rgba(32, 32, 54, 0.97); }
+        .hs-title, .hs-level { color: #c9d6ff; }
+        .hs-title::before, .hs-level::before { background: #c9d6ff; }
+        .hs-close { background: #33334d; color: #dbe4ff; }
+        .hs-close:hover { background: #414166; }
+        .hs-perm, .hs-desc { color: #9aa3b8; }
+        .hs-group { border-top-color: rgba(255,255,255,0.07); }
+        .hs-group.locked .hs-level { color: #707a94; }
+        .hs-group.locked .hs-level::before { background: #5b647d; }
+        .hs-item { color: #d5d9e6; }
+        .hs-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .hs-item.active { background: #2f4fa8; color: #fff; }
+        .hs-item.locked { color: #7a839b; }
+        .hs-item.locked:hover { background: rgba(255,255,255,0.04); color: #8b94ac; }
+        .home-sidebar::-webkit-scrollbar-thumb { background: #4a506e; }
+        .home-sidebar:hover::-webkit-scrollbar-thumb { background: #5d6488; }
+        {% endif %}
+        @media (max-width: 899px) {
+            html:not(.sidebar-collapsed) body { padding-left: 0; }
+            .home-sidebar { width: min(300px, 84vw); z-index: 1003; }
+            .sidebar-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.42);
+                z-index: 1002;
+            }
+            html:not(.sidebar-collapsed) .sidebar-backdrop { display: block; }
+        }
         @media (max-width: 480px) {
             .navbar-custom {
                 padding: 10px 15px;
@@ -7274,8 +8973,42 @@ def home():
         }
     </style>
     {{ dark_mode_css|safe }}
+    <script>
+        /* 侧边栏收缩状态：优先读取上次选择；首次打开时桌面端展开、小屏默认收起，避免遮挡内容 */
+        (function () {
+            try {
+                var st = localStorage.getItem('mzxw_home_sidebar_collapsed');
+                if (st === null) { st = (window.innerWidth < 900) ? '1' : '0'; }
+                if (st === '1') { document.documentElement.classList.add('sidebar-collapsed'); }
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body>
+    <button type="button" class="sidebar-fab" id="sidebarFab" onclick="toggleHomeSidebar()" aria-label="展开侧边栏" title="展开侧边栏">☰</button>
+    <div class="sidebar-backdrop" onclick="toggleHomeSidebar()"></div>
+    <aside class="home-sidebar" id="homeSidebar" aria-label="权限分类导航">
+        <div class="hs-head">
+            <div class="hs-title">功能分类</div>
+            <button type="button" class="hs-close" onclick="toggleHomeSidebar()" aria-label="收起侧边栏" title="收起侧边栏">«</button>
+        </div>
+        {% if perm_active %}<div class="hs-perm">当前权限：{{ perm_name }}</div>{% endif %}
+        {% for g in sidebar_groups %}
+        <div class="hs-group{% if not g.allowed %} locked{% endif %}">
+            <div class="hs-group-head"><span class="hs-level">{{ g.name }}</span></div>
+            <div class="hs-desc">{{ g.desc }}</div>
+            <div class="hs-items">
+                {% for it in g['items'] %}
+                {% if it.allowed %}
+                <a class="hs-item{% if it.url == url_for('home') %} active{% endif %}" href="{{ it.url }}" onclick="try{sessionStorage.setItem('mzxwFromHome','1')}catch(e){}">{{ it.label }}</a>
+                {% else %}
+                <button type="button" class="hs-item locked" onclick="showNoPerm()">{{ it.label }}<span class="hs-lock">🔒</span></button>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </aside>
     <div class="navbar-custom">
         {% if show_admin %}
         <a href="{{ url_for('admin') }}">管理</a>
@@ -7297,23 +9030,10 @@ def home():
         <button class="menu-btn" onclick="location.href='{{ url_for('news') }}'">《每周新闻》</button>
         {% if perm >= 3 %}
         <button class="menu-btn" onclick="location.href='{{ url_for('card') }}'">师生档案</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('txzp') }}'">同学照片</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件与反馈</button>
         {% else %}
         <button class="menu-btn locked" onclick="showNoPerm()">师生档案 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">同学照片 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">文件与反馈 🔒</button>
         {% endif %}
-        {% if perm >= 2 %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('xian') }}'">闲得慌</button>
-        {% else %}
-        <button class="menu-btn locked" onclick="showNoPerm()">软件下载 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">闲得慌 🔒</button>
-        {% endif %}
-        {% if can_history_admin %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('history_admin') }}'">历史背诵 · 数据管理</button>
-        {% endif %}
+        <button class="menu-btn" onclick="location.href='{{ url_for('more') }}'">更多功能</button>
         <button class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
     </div>
     {% if show_icp %}
@@ -7322,7 +9042,7 @@ def home():
     </div>
     {% endif %}
     {% if update_popup %}
-    <div class="update-mask show" id="updateMask" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="update-mask show" id="updateMask" onclick="if(event.target===this){closeUpdatePopup();}">
         <div class="update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
             <div class="update-badge">更新提示</div>
             <h3 class="update-title" id="updateTitle">{% if update_popup.version %}发现新版本 {{ update_popup.version }}{% else %}{{ update_popup.title or '更新日志' }}{% endif %}</h3>
@@ -7334,7 +9054,7 @@ def home():
             <div class="update-content">{{ update_popup.content or '暂无更新说明' }}</div>
             <div class="update-btns">
                 <a class="update-btn ghost" href="{{ url_for('changelog') }}">查看更新日志</a>
-                <button type="button" class="update-btn" onclick="document.getElementById('updateMask').classList.remove('show')">我知道了</button>
+                <button type="button" class="update-btn" onclick="closeUpdatePopup()">我知道了</button>
             </div>
         </div>
     </div>
@@ -7353,10 +9073,403 @@ def home():
         function hideNoPerm() {
             document.getElementById('permMask').classList.remove('show');
         }
+        function toggleHomeSidebar() {
+            var root = document.documentElement;
+            var collapsed = root.classList.toggle('sidebar-collapsed');
+            try { localStorage.setItem('mzxw_home_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+        }
+        /* 弹窗管理里的自定义弹窗：等“更新提示”等弹窗关闭后按顺序依次弹出 */
+        window.ADMIN_POPUPS = {{ admin_popup_queue|tojson }};
+        (function () {
+            var idx = 0;
+            var queue = window.ADMIN_POPUPS || [];
+
+            function markSeen(key) {
+                try {
+                    if (window.fetch && key) {
+                        fetch('{{ url_for('api_popup_seen') }}', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            credentials: 'same-origin',
+                            body: JSON.stringify({key: key})
+                        });
+                    }
+                } catch (e) {}
+            }
+
+            function openPopup(item) {
+                var mask = document.createElement('div');
+                mask.className = 'update-mask show';
+                mask.style.zIndex = '100001';
+                var card = document.createElement('div');
+                card.className = 'update-card';
+                card.setAttribute('role', 'dialog');
+                card.setAttribute('aria-modal', 'true');
+                var badge = document.createElement('div');
+                badge.className = 'update-badge';
+                badge.textContent = '提示';
+                card.appendChild(badge);
+                var title = document.createElement('h3');
+                title.className = 'update-title';
+                title.textContent = item.title || '提示';
+                card.appendChild(title);
+                var content = document.createElement('div');
+                content.className = 'update-content';
+                content.textContent = item.content || '';
+                card.appendChild(content);
+                var btns = document.createElement('div');
+                btns.className = 'update-btns';
+                var ok = document.createElement('button');
+                ok.type = 'button';
+                ok.className = 'update-btn';
+                ok.textContent = '我知道了';
+                btns.appendChild(ok);
+                card.appendChild(btns);
+                mask.appendChild(card);
+
+                function onKey(e) {
+                    if (e.key === 'Escape' || e.keyCode === 27) { close(); }
+                }
+                function close() {
+                    window.removeEventListener('keydown', onKey);
+                    if (mask.parentNode) { mask.parentNode.removeChild(mask); }
+                    showNext();
+                }
+                ok.onclick = close;
+                mask.onclick = function (ev) { if (ev.target === mask) { close(); } };
+                window.addEventListener('keydown', onKey);
+                document.body.appendChild(mask);
+            }
+
+            function showNext() {
+                if (idx >= queue.length) { return; }
+                var item = queue[idx++];
+                markSeen(item.key);
+                openPopup(item);
+            }
+
+            /* 供“更新提示”弹窗的“我知道了”/遮罩点击调用：关闭后接着弹自定义弹窗 */
+            window.closeUpdatePopup = function () {
+                var m = document.getElementById('updateMask');
+                if (m) { m.classList.remove('show'); }
+                showNext();
+            };
+
+            var um = document.getElementById('updateMask');
+            if (!um || !um.classList.contains('show')) {
+                showNext();
+            }
+        })();
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp, update_popup=update_popup)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, dark_mode=dark_mode, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp, update_popup=update_popup, admin_popup_queue=admin_popup_queue, sidebar_groups=sidebar_groups)
+
+# ====================== 弹窗管理（/admin/popup） ======================
+@app.route('/api/popup_seen', methods=['POST'])
+@login_required
+def api_popup_seen():
+    """首页自定义弹窗真正弹出时由前端上报，记录该账号已看过此弹窗的次数。"""
+    data = request.get_json(silent=True) or {}
+    key = str(data.get('key') or request.form.get('key') or '').strip()
+    kh = session.get('login_kaohao', '')
+    target = next((p for p in admin_popups if admin_popup_key(p) == key), None)
+    if key and kh and target is not None:
+        times = parse_admin_popup_times(target.get('times', 1), default=1)
+        if times is None:
+            times = 1
+        seen_map = admin_popup_seen.get(kh)
+        if not isinstance(seen_map, dict):
+            seen_map = {}
+            admin_popup_seen[kh] = seen_map
+        try:
+            cur = int(seen_map.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            cur = 0
+        if times != -1 and cur >= times:
+            return jsonify({'ok': True, 'limit': True})
+        cur += 1
+        seen_map[key] = cur
+        append_state_event('popup_seen', kaohao=kh, key=key, count=cur)
+        return jsonify({'ok': True, 'count': cur})
+    return jsonify({'ok': False})
+
+
+@app.route('/admin/popup')
+@check_admin_access
+@login_required
+def admin_popup():
+    if not can_access_admin():
+        return redirect(url_for('home'))
+    login_kaohao = session.get('login_kaohao', '')
+    msg_map = {
+        'added': '已新增弹窗',
+        'edited': '已保存修改（修改后大家会重新看到这条弹窗）',
+        'deleted': '已删除该弹窗',
+        'moved': '已调整弹出顺序',
+        'invalid': '请填写弹窗内容后再保存',
+        'invalid_times': '显示次数需为 -1（无限次）或 1~100 之间的整数，不能为 0',
+    }
+    msg_code = request.args.get('msg', '')
+    msg_text = msg_map.get(msg_code, '')
+    msg_type = 'err' if msg_code in ('invalid', 'invalid_times') else 'ok'
+    dark_mode = get_user_dark_mode(login_kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>弹窗管理 - 每周新闻</title>
+    <link href="{{ bootstrap_css }}" rel="stylesheet">
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            padding: 70px 15px 40px;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .back-arrow {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 28px;
+            color: #1a3b8c;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: 0.2s;
+            text-decoration: none;
+            touch-action: manipulation;
+        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .pm-wrap { max-width: 760px; margin: 0 auto; }
+        .pm-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 26px 22px;
+            box-shadow: 0 10px 36px rgba(0,0,0,0.1);
+        }
+        .pm-title { font-size: 26px; color: #1a3b8c; margin: 0 0 10px; text-align: center; font-weight: 700; }
+        .pm-tip {
+            background: #eef4ff;
+            color: #33508a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+        .pm-msg { background: #e8f4ea; color: #1e6b33; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; text-align: center; }
+        .pm-add { background: #fffaf0; border: 1px solid #ffe0b2; border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+        .pm-add-head { font-size: 15px; font-weight: 700; color: #b45309; margin-bottom: 6px; }
+        .pm-list-title { font-size: 15px; color: #333; font-weight: 700; margin: 4px 0 10px; }
+        .pm-empty { background: #f5f5f5; color: #777; border-radius: 10px; padding: 18px; text-align: center; font-size: 14px; margin-bottom: 10px; }
+        .pm-item { border: 1px solid #e5e9f2; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fbfcff; }
+        .pm-item-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #1a3b8c; }
+        .pm-item-head span { font-size: 12px; color: #888; font-weight: 400; }
+        .pm-content { font-size: 13px; color: #444; line-height: 1.75; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
+        .pm-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: flex-start; }
+        .pm-btn {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 14px;
+            background: #1a3b8c;
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            touch-action: manipulation;
+        }
+        .pm-btn.ghost { background: #eef2ff; color: #1a3b8c; }
+        .pm-btn.danger { background: #e74c3c; }
+        .pm-btn.small { padding: 6px 11px; font-size: 12px; }
+        .pm-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .pm-btn:active { transform: scale(0.96); }
+        .pm-inline { display: inline; margin: 0; }
+        .pm-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .pm-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #555; }
+        .pm-form input, .pm-form textarea {
+            border: 1px solid #cfd8e8;
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            background: #fff;
+            color: #222;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .pm-form input:focus, .pm-form textarea:focus { border-color: #1a3b8c; box-shadow: 0 0 0 2px rgba(26,59,140,0.12); }
+        details.pm-edit summary {
+            cursor: pointer;
+            color: #1a3b8c;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 11px;
+            background: #eef2ff;
+            border-radius: 8px;
+            list-style: none;
+            display: inline-block;
+        }
+        details.pm-edit summary::-webkit-details-marker { display: none; }
+        details.pm-edit[open] summary { margin-bottom: 8px; }
+        @media (max-width: 520px) {
+            body { padding: 64px 10px 30px; }
+            .pm-card { padding: 20px 14px; }
+            .pm-title { font-size: 22px; }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('admin') }}" class="back-arrow">←</a>
+    <div class="pm-wrap">
+        <div class="pm-card">
+            <h1 class="pm-title">弹窗管理</h1>
+            {% if msg_text %}<div data-ui-toast="{{ msg_type }}" hidden>{{ msg_text }}</div>{% endif %}
+            <div class="pm-tip">
+                这里的弹窗会在首页「更新提示」等其他弹窗全部关闭之后，按下面的顺序依次弹出；每条弹窗可单独设置显示次数（-1 表示无限次，1~100 次，不能为 0），修改标题、内容或次数后会重新弹出。所有弹窗内容最多 10000 字。
+            </div>
+
+            <div class="pm-add">
+                <div class="pm-add-head">＋ 新增弹窗</div>
+                <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}">
+                    <input type="hidden" name="act" value="add">
+                    <label>弹窗标题（可选，留空显示“提示”）<input type="text" name="title" maxlength="60" placeholder="例如：期末考试安排"></label>
+                    <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="1" required></label>
+                    <label>弹窗内容（支持换行，最多 10000 字，超出部分会被自动截断）<textarea name="content" rows="5" maxlength="10000" required placeholder="写入要弹出的内容…"></textarea></label>
+                    <div><button type="submit" class="pm-btn">保存并添加</button></div>
+                </form>
+            </div>
+
+            <div class="pm-list-title">现有弹窗（{{ admin_popups|length }} 个，按弹出顺序排列）</div>
+            {% if not admin_popups %}
+            <div class="pm-empty">暂无弹窗，可在上方“新增弹窗”中添加。</div>
+            {% endif %}
+            {% for e in admin_popups %}
+            <div class="pm-item">
+                <div class="pm-item-head">
+                    <b>{{ loop.index }}. {{ e.title or '（无标题）' }}</b>
+                    <span>{{ e.time }}{% if e.author %} · {{ e.author }}{% endif %} · 显示 {% if e.get('times', 1) == -1 %}无限次{% else %}{{ e.get('times', 1) }} 次{% endif %}</span>
+                </div>
+                <div class="pm-content">{{ e.content }}</div>
+                <div class="pm-actions">
+                    <form class="pm-inline" method="post" action="{{ url_for('admin_popup_action') }}">
+                        <input type="hidden" name="act" value="move">
+                        <input type="hidden" name="id" value="{{ e.id }}">
+                        <input type="hidden" name="dir" value="up">
+                        <button type="submit" class="pm-btn ghost small" {% if loop.first %}disabled{% endif %}>↑ 上移</button>
+                    </form>
+                    <form class="pm-inline" method="post" action="{{ url_for('admin_popup_action') }}">
+                        <input type="hidden" name="act" value="move">
+                        <input type="hidden" name="id" value="{{ e.id }}">
+                        <input type="hidden" name="dir" value="down">
+                        <button type="submit" class="pm-btn ghost small" {% if loop.last %}disabled{% endif %}>↓ 下移</button>
+                    </form>
+                    <details class="pm-edit">
+                        <summary>编辑</summary>
+                        <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}">
+                            <input type="hidden" name="act" value="edit">
+                            <input type="hidden" name="id" value="{{ e.id }}">
+                            <label>弹窗标题（可选）<input type="text" name="title" maxlength="60" value="{{ e.title }}"></label>
+                            <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="{{ e.get('times', 1) }}" required></label>
+                            <label>弹窗内容（支持换行，最多 10000 字）<textarea name="content" rows="5" maxlength="10000" required>{{ e.content }}</textarea></label>
+                            <div><button type="submit" class="pm-btn small">保存修改</button></div>
+                        </form>
+                    </details>
+                    <form class="pm-inline" method="post" action="{{ url_for('admin_popup_action') }}" data-confirm="确定删除这条弹窗吗？">
+                        <input type="hidden" name="act" value="del">
+                        <input type="hidden" name="id" value="{{ e.id }}">
+                        <button type="submit" class="pm-btn danger small">删除</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, admin_popups=admin_popups, msg_text=msg_text, msg_type=msg_type, dark_mode_css=dark_mode_css)
+
+
+@app.route('/admin/popup/action', methods=['POST'])
+@check_admin_access
+@login_required
+def admin_popup_action():
+    if not can_access_admin():
+        return redirect(url_for('home'))
+    global next_admin_popup_id
+    act = (request.form.get('act') or '').strip()
+    author = session.get('login_name', '')
+    msg = 'invalid'
+    try:
+        pid = int(request.form.get('id', '0'))
+    except (TypeError, ValueError):
+        pid = 0
+    if act == 'add':
+        title = clamp_popup_title(request.form.get('title'))
+        content = clamp_popup_content((request.form.get('content') or '').strip())
+        times = parse_admin_popup_times(request.form.get('times'), default=1)
+        if content:
+            if times is None:
+                msg = 'invalid_times'
+            else:
+                new_id = next_admin_popup_id
+                next_admin_popup_id += 1
+                entry = {
+                    'id': new_id, 'title': title, 'content': content, 'times': times,
+                    'time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'author': author,
+                }
+                admin_popups.append(entry)
+                append_state_event('popup_add', **entry)
+                msg = 'added'
+    elif act == 'edit':
+        target = next((x for x in admin_popups if x.get('id') == pid), None)
+        title = clamp_popup_title(request.form.get('title'))
+        content = clamp_popup_content((request.form.get('content') or '').strip())
+        times = parse_admin_popup_times(request.form.get('times'), default=1)
+        if target is not None and content:
+            if times is None:
+                msg = 'invalid_times'
+            else:
+                target['title'] = title
+                target['content'] = content
+                target['times'] = times
+                target['time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                target['author'] = author
+                append_state_event('popup_edit', id=pid, title=title, content=content, times=times,
+                                   time=target['time'], author=author)
+                msg = 'edited'
+    elif act == 'del':
+        if pid:
+            admin_popups[:] = [x for x in admin_popups if x.get('id') != pid]
+            append_state_event('popup_del', id=pid)
+            msg = 'deleted'
+    elif act == 'move':
+        direction = (request.form.get('dir') or '').strip()
+        idx = next((i for i, x in enumerate(admin_popups) if x.get('id') == pid), -1)
+        if idx >= 0 and direction in ('up', 'down'):
+            j = idx - 1 if direction == 'up' else idx + 1
+            if 0 <= j < len(admin_popups):
+                admin_popups[idx], admin_popups[j] = admin_popups[j], admin_popups[idx]
+                append_state_event('popup_move', id=pid, dir=direction)
+                msg = 'moved'
+    return redirect(url_for('admin_popup', msg=msg))
+
 
 # ====================== 历史背诵 · 教师数据管理（站内） ======================
 _HISTORY_DB_BASE = os.environ.get("HISTORY_DB_BASE", "https://example.com/.cloud/database/rest")
@@ -7519,8 +9632,8 @@ _HISTORY_ADMIN_HTML = '''
   <div class="hero"><h1>🛠️ 教师数据管理</h1>
     <p>积分存在云数据库里，这里的修改立刻生效、重启不丢</p></div>
 
-  {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
-  {% if err %}<div class="alert err">{{ err }}</div>{% endif %}
+  {% if msg %}<div data-ui-toast="ok" hidden>{{ msg }}</div>{% endif %}
+  {% if err %}<div data-ui-toast="err" hidden>{{ err }}</div>{% endif %}
 
   <div class="stat-grid">
     <div class="stat"><b>{{ rank|length }}</b><span>有记录的学生</span></div>
@@ -7556,7 +9669,7 @@ _HISTORY_ADMIN_HTML = '''
               <input type="number" name="score" value="{{ r.score }}" aria-label="积分">
               <button class="mini" type="submit" formaction="{{ url_for('history_admin_update') }}">保存</button>
               <button class="mini danger" type="submit" formaction="{{ url_for('history_admin_delete') }}"
-                      onclick="return confirm('确定删除 {{ r.no }} 号（{{ r.name }}）的积分记录吗？')">删除</button>
+                      data-confirm="确定删除 {{ r.no }} 号（{{ r.name }}）的积分记录吗？">删除</button>
             </form>
           </td>
         </tr>
@@ -7570,7 +9683,7 @@ _HISTORY_ADMIN_HTML = '''
     <div class="row" style="margin-top:16px">
       <a class="btn ghost" style="margin:0;text-align:center" href="{{ url_for('history_admin_export') }}">导出成绩 CSV</a>
       <form method="post" action="{{ url_for('history_admin_clear') }}" style="margin:0"
-            onsubmit="return confirm('确定清空全部积分榜和答题记录吗？此操作不可恢复！')">
+            data-confirm="确定清空全部积分榜和答题记录吗？此操作不可恢复！">
         <button class="btn" type="submit" style="margin:0;background:var(--bad);color:#0f172a">清空全部数据</button>
       </form>
     </div>
@@ -7832,6 +9945,7 @@ def admin():
     <div class="btn-group-custom">
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_password') }}'">密码管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ban') }}'">封禁管理</button>
+        <button class="admin-btn" onclick="location.href='{{ url_for('admin_popup') }}'">弹窗管理</button>
         {% if can_manage_perm %}
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_op') }}'">权限管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ip') }}'">IP管理</button>
@@ -7851,7 +9965,7 @@ def admin_ip():
     ip_list_html = ""
     if ip_ban_list:
         for ip in ip_ban_list:
-            ip_list_html += f'<p>{ip} <a href="/admin/unban_ip/{ip}" class="btn btn-sm btn-success" onclick="return confirm(\'确定要解封该IP吗？\')">解封</a></p>'
+            ip_list_html += f'<p>{ip} <a href="/admin/unban_ip/{ip}" class="btn btn-sm btn-success" data-confirm="确定要解封该IP吗？">解封</a></p>'
     else:
         ip_list_html = '<p style="color:#aaa;">暂无被封禁的IP</p>'
     dark_mode = get_user_dark_mode(kaohao)
@@ -8397,7 +10511,7 @@ def admin_op():
         <div class="toast-warn">权限系统将于 2027年1月1日 00:00（北京时间）生效，当前保存的设置将在生效后开始执行。</div>
         {% endif %}
         {% if saved == '1' %}
-        <div class="toast-ok">权限已保存</div>
+        <div data-ui-toast="ok" hidden>权限已保存</div>
         {% endif %}
         <div class="legend">{{ legend|safe }}</div>
         <form method="post" action="{{ url_for('do_set_perm') }}">
