@@ -6,6 +6,7 @@ import re
 import time
 import json
 import logging
+import random
 import threading
 import uuid
 import urllib.request
@@ -18,9 +19,9 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
 
 # ====================== 客户端版本信息（打开客户端时检测更新用） ======================
-CLIENT_WINDOWS_VERSION = '2.2.0'
+CLIENT_WINDOWS_VERSION = '2.2.1'
 CLIENT_ANDROID_VERSION = '1.1.0'
-CLIENT_WINDOWS_NOTES = '· 新增：托盘菜单可「打开登录信息」「检测更新」\n· 启动画面：已保存登录信息时随机展示一张同学照片（每次不同）\n· 优化：修复已知问题，提升使用体验'
+CLIENT_WINDOWS_NOTES = '· 新增：托盘右键菜单新增「重启」选项，可一键重启客户端\n· 优化：修复已知问题，提升使用体验'
 
 # ====================== 全局 UI 增强 ======================
 # 统一注入：View Transitions、按钮 95% 按压回弹、输入框错误抖动、图片拉幕动画。
@@ -1605,7 +1606,7 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
-# ====================== 更新日志（V2.5.3） ======================
+# ====================== 更新日志（V2.5.4-beta） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
 GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
 GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
@@ -6140,7 +6141,7 @@ def user():
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt)
 
 
-# ====================== 更新日志页面（V2.5.3） ======================
+# ====================== 更新日志页面（V2.5.4-beta） ======================
 @app.route('/update_log')
 @login_required
 def changelog():
@@ -6308,8 +6309,8 @@ def changelog():
                     <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 v2.5.3）<input type="text" name="version" placeholder="v2.5.3"></label>
-                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.3 更新提示"></label>
+                            <label>版本号（如 v2.5.4-beta）<input type="text" name="version" placeholder="v2.5.4-beta"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.4-beta 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
                         <div><button type="submit" class="cl-btn">保存更新日志</button></div>
@@ -7599,7 +7600,7 @@ def do_register():
 
 # ====================== 照片（/txzp）图片列表 ======================
 # 照片数量不写死：只要 static 目录里有以 mzxw_txzp 开头的图片（jpg/png 等任意图片格式），
-# 就显示为一张照片；有几张显示几张，不按编号去重。按文件名中的数字排序，无数字的排在后面。
+# 就显示为一张照片；有几张显示几张，不按编号去重。每次进入页面随机打乱显示顺序。
 _TXZP_IMG_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'jfif', 'avif'}
 
 
@@ -7624,11 +7625,8 @@ def list_txzp_photos():
             continue
         files.append(fn)
 
-    def _sort_key(fn):
-        m = re.search(r'(\d+)', fn[len('mzxw_txzp'):])
-        return (0, int(m.group(1)), fn.lower()) if m else (1, 0, fn.lower())
-
-    files.sort(key=_sort_key)
+    # 每次进入页面随机打乱照片顺序，不再按文件名数字排序
+    random.shuffle(files)
     return [{'file': fn, 'label': i + 1} for i, fn in enumerate(files)]
 
 
@@ -7719,6 +7717,11 @@ def txzp():
         .photo-grid img:active {
             transform: scale(0.97);
         }
+        /* 放大查看时隐藏并停止渲染底层照片列表，避免图片在查看器后方继续绘制 */
+        .photo-grid.viewing-hidden {
+            visibility: hidden;
+            pointer-events: none;
+        }
         .photo-empty {
             grid-column: 1 / -1;
             text-align: center;
@@ -7763,8 +7766,10 @@ def txzp():
         {% endif %}
     </div>
     <script>
-        function viewPhoto(img) {
-            var src = img.src;
+        function viewPhoto(sourceImg) {
+            var src = sourceImg.src;
+            var photoGrid = document.getElementById('photoGrid');
+            if (photoGrid) { photoGrid.classList.add('viewing-hidden'); }
             var overlay = document.createElement('div');
             overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
             var img = document.createElement('img');
@@ -7868,6 +7873,7 @@ def txzp():
             function close() {
                 document.body.style.overflow = prevBodyOverflow;
                 document.documentElement.style.overflow = prevHtmlOverflow;
+                if (photoGrid) { photoGrid.classList.remove('viewing-hidden'); }
                 if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
             }
             overlay.onclick = function(e) {
@@ -7891,7 +7897,7 @@ def txzp():
 
 # ====================== 视频（/txsp）列表 ======================
 # 视频数量不写死：只要 static 目录里有以 mzxw_txsp 开头的视频文件（mp4/webm 等），
-# 就显示为一个视频；有几个显示几个，按文件名中的数字排序，无数字的排在后面。
+# 就显示为一个视频；有几个显示几个，每次进入页面随机打乱显示顺序。
 _TXSP_VIDEO_EXTS = {'mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v'}
 
 
@@ -7916,11 +7922,8 @@ def list_txsp_videos():
             continue
         files.append(fn)
 
-    def _sort_key(fn):
-        m = re.search(r'(\d+)', fn[len('mzxw_txsp'):])
-        return (0, int(m.group(1)), fn.lower()) if m else (1, 0, fn.lower())
-
-    files.sort(key=_sort_key)
+    # 每次进入页面随机打乱视频顺序，不再按文件名数字排序
+    random.shuffle(files)
     return [{'file': fn, 'label': i + 1} for i, fn in enumerate(files)]
 
 
