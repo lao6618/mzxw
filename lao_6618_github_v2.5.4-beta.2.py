@@ -1606,7 +1606,7 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
-# ====================== 更新日志（V2.5.4-beta） ======================
+# ====================== 更新日志（V2.5.4-beta.2） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
 GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
 GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
@@ -6141,7 +6141,7 @@ def user():
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt)
 
 
-# ====================== 更新日志页面（V2.5.4-beta） ======================
+# ====================== 更新日志页面（V2.5.4-beta.2） ======================
 @app.route('/update_log')
 @login_required
 def changelog():
@@ -6309,8 +6309,8 @@ def changelog():
                     <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 v2.5.4-beta）<input type="text" name="version" placeholder="v2.5.4-beta"></label>
-                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.4-beta 更新提示"></label>
+                            <label>版本号（如 v2.5.4-beta.2）<input type="text" name="version" placeholder="v2.5.4-beta.2"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.4-beta.2 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
                         <div><button type="submit" class="cl-btn">保存更新日志</button></div>
