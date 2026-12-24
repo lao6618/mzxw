@@ -28,6 +28,7 @@ CLIENT_WINDOWS_NOTES = '· 新增：托盘右键菜单新增「重启」选项�
 # 放在 after_request 里，避免逐个修改 49 个模板。
 _GLOBAL_UI_STYLE = '''
 <style id="dsh-global-ui">
+.no-zoom, img.no-zoom { cursor: default !important; -webkit-touch-callout: none; }
 @view-transition { navigation: auto; }
 ::view-transition-old(root) { animation: dsh-vt-out .18s ease both; }
 ::view-transition-new(root) { animation: dsh-vt-in .22s ease both; }
@@ -771,7 +772,11 @@ _ACCESS_LOG_ROUTE_NAMES = {
     '/admin/password': '密码管理',
     '/admin/popup': '弹窗管理',
     '/admin/popup/action': '弹窗管理·保存操作',
+    '/admin/access_log': '访问日志',
+    '/admin/op_pass': '操作口令管理',
     '/api/popup_seen': '弹窗·已读上报',
+    '/api/popup_block': '弹窗·屏蔽设置',
+    '/user/popup_unblock': '个人中心·启用弹窗',
     '/get_all_user_passwords': '密码管理·获取全部密码',
     '/get_user_password': '密码管理·获取单个密码',
     '/do_ban': '封禁管理·封禁账号',
@@ -1128,29 +1133,86 @@ hidden_users = ["10000000052", "10000000053", "10000000054"]
 privacy_settings = {}
 
 teacher_data = [
-    {"name": "教师01", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "5", "fun": "5", "discipline": "1", "progress": "8", "like": "7", "achievement": ""},
-    {"name": "教师02", "subject": "数学", "nickname": "", "position": "", "age": "", "content": "7", "fun": "8", "discipline": "6", "progress": "8", "like": "9", "achievement": ""},
-    {"name": "教师03", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "8", "fun": "3", "discipline": "9", "progress": "-11451410086", "like": "7", "achievement": ""},
-    {"name": "教师04", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "6", "fun": "6", "discipline": "8", "progress": "9", "like": "7", "achievement": ""},
-    {"name": "教师05", "subject": "化学", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "教师06", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "9", "fun": "10", "discipline": "2", "progress": "9", "like": "11451410086", "achievement": ""},
-    {"name": "教师07", "subject": "道法", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "10", "progress": "7", "like": "-11451410086", "achievement": ""},
-    {"name": "教师08", "subject": "生物", "nickname": "", "position": "", "age": "", "content": "7", "fun": "6", "discipline": "7", "progress": "6", "like": "6", "achievement": ""},
-    {"name": "教师09", "subject": "地理", "nickname": "", "position": "", "age": "", "content": "7", "fun": "5", "discipline": "8", "progress": "7", "like": "5", "achievement": ""},
-    {"name": "教师10", "subject": "体育", "nickname": "", "position": "", "age": "", "content": "略", "fun": "10", "discipline": "-11451410086", "progress": "略", "like": "略", "achievement": ""},
-    {"name": "教师11", "subject": "信息", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "1", "progress": "略", "like": "略", "achievement": ""},
-    {"name": "教师12", "subject": "音乐", "nickname": "", "position": "", "age": "", "content": "3", "fun": "7", "discipline": "3", "progress": "7", "like": "略", "achievement": ""},
-    {"name": "教师13", "subject": "美术", "nickname": "", "position": "", "age": "", "content": "3", "fun": "2", "discipline": "2", "progress": "7", "like": "略", "achievement": ""},
-    {"name": "教师14", "subject": "劳动", "nickname": "", "position": "", "age": "", "content": "略", "fun": "8", "discipline": "4", "progress": "略", "like": "略", "achievement": ""},
-    {"name": "教师15", "subject": "心理", "nickname": "", "position": "", "age": "", "content": "略", "fun": "7", "discipline": "3", "progress": "略", "like": "略", "achievement": ""},
-    {"name": "教师16", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "教师17", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "教师18", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
-    {"name": "教师19", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": ""},
+    {"name": "教师01", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "5", "fun": "5", "discipline": "1", "progress": "8", "like": "7", "achievement": "", "quote": ""},
+    {"name": "教师02", "subject": "数学", "nickname": "", "position": "", "age": "", "content": "7", "fun": "8", "discipline": "6", "progress": "8", "like": "9", "achievement": "", "quote": ""},
+    {"name": "教师03", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "8", "fun": "3", "discipline": "9", "progress": "-11451410086", "like": "7", "achievement": "", "quote": ""},
+    {"name": "教师04", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "6", "fun": "6", "discipline": "8", "progress": "9", "like": "7", "achievement": "", "quote": ""},
+    {"name": "教师05", "subject": "化学", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": "", "quote": ""},
+    {"name": "教师06", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "9", "fun": "10", "discipline": "2", "progress": "9", "like": "11451410086", "achievement": "", "quote": ""},
+    {"name": "教师07", "subject": "道法", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "10", "progress": "7", "like": "-11451410086", "achievement": "", "quote": ""},
+    {"name": "教师08", "subject": "生物", "nickname": "", "position": "", "age": "", "content": "7", "fun": "6", "discipline": "7", "progress": "6", "like": "6", "achievement": "", "quote": ""},
+    {"name": "教师09", "subject": "地理", "nickname": "", "position": "", "age": "", "content": "7", "fun": "5", "discipline": "8", "progress": "7", "like": "5", "achievement": "", "quote": ""},
+    {"name": "教师10", "subject": "体育", "nickname": "", "position": "", "age": "", "content": "略", "fun": "10", "discipline": "-11451410086", "progress": "略", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师11", "subject": "信息", "nickname": "", "position": "", "age": "", "content": "7", "fun": "3", "discipline": "1", "progress": "略", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师12", "subject": "音乐", "nickname": "", "position": "", "age": "", "content": "3", "fun": "7", "discipline": "3", "progress": "7", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师13", "subject": "美术", "nickname": "", "position": "", "age": "", "content": "3", "fun": "2", "discipline": "2", "progress": "7", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师14", "subject": "劳动", "nickname": "", "position": "", "age": "", "content": "略", "fun": "8", "discipline": "4", "progress": "略", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师15", "subject": "心理", "nickname": "", "position": "", "age": "", "content": "略", "fun": "7", "discipline": "3", "progress": "略", "like": "略", "achievement": "", "quote": ""},
+    {"name": "教师16", "subject": "语文", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": "", "quote": ""},
+    {"name": "教师17", "subject": "英语", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": "", "quote": ""},
+    {"name": "教师18", "subject": "物理", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": "", "quote": ""},
+    {"name": "教师19", "subject": "历史", "nickname": "", "position": "", "age": "", "content": "", "fun": "", "discipline": "", "progress": "", "like": "", "achievement": "", "quote": ""},
 ]
 
 teacher_passwords = {}
 op_list = ["10000000003"]  # 旧的普通管理员列表，仅用于权限迁移兼容
+
+# ====================== 姓名首字母检索 ======================
+_NAME_PY_GROUPS = {
+    'b': '冰博波班碧', 'c': '常成承晟晨曹灿程辰陈', 'd': '丹段董邓', 'e': '蒽',
+    'f': '冯烽风', 'g': '郭钢', 'h': '侯好宏寒惠慧洪浩海涵皓红翰胡豪辉颢黄',
+    'j': '佳健嘉婧家建晶杰洁珈竞继靖', 'k': '凯可柯',
+    'l': '刘力岚廖朗李林琳罗赖龙', 'm': '敏梅梦珉美铭', 'n': '霓', 'p': '品',
+    'q': '淇祺谦邱钦', 'r': '仁睿若茹', 's': '思石莎', 't': '婷彤田腾',
+    'w': '吴威巫文武汪温王',
+    'x': '小幸徐曦欣瑄笑翔萧萱行许贤轩鑫香馨',
+    'y': '严佑余依友叶咏姚宇尹怡悦昱晏榆煜耀艳袁语钰雅雨颖',
+    'z': '中周子张振朱梓紫芷赵郑',
+}
+_NAME_PY_MAP = {ch: letter for letter, chars in _NAME_PY_GROUPS.items() for ch in chars}
+_NAME_PY_EXTRA = {'行': 'xh', '晟': 'cs'}
+_NAME_PY_BOUNDS = (
+    ('a', 0xB0A1), ('b', 0xB0C5), ('c', 0xB2C1), ('d', 0xB4EE), ('e', 0xB6EA),
+    ('f', 0xB7A2), ('g', 0xB8C1), ('h', 0xB9FE), ('j', 0xBBF7), ('k', 0xBFA6),
+    ('l', 0xC0AC), ('m', 0xC2E8), ('n', 0xC4C3), ('o', 0xC5B6), ('p', 0xC5BE),
+    ('q', 0xC6DA), ('r', 0xC8BB), ('s', 0xC8F6), ('t', 0xCBFA), ('w', 0xCDDA),
+    ('x', 0xCEF4), ('y', 0xD1B9), ('z', 0xD4D1),
+)
+
+
+def _char_initial_options(ch):
+    if ch in _NAME_PY_EXTRA:
+        return _NAME_PY_EXTRA[ch]
+    if ch in _NAME_PY_MAP:
+        return _NAME_PY_MAP[ch]
+    if all(ord(c) < 128 for c in ch):
+        return ch.lower() if ch.isalpha() else ''
+    try:
+        raw = ch.encode('gbk')
+    except Exception:
+        return ''
+    if len(raw) != 2:
+        return ''
+    code = raw[0] * 256 + raw[1]
+    if not (0xB0A1 <= code <= 0xD7F9):
+        return ''
+    letter = ''
+    for mark, start in _NAME_PY_BOUNDS:
+        if code >= start:
+            letter = mark
+    return letter
+
+
+def name_initials(name):
+    if not name:
+        return ''
+    variants = ['']
+    for ch in name:
+        options = _char_initial_options(ch)
+        if not options:
+            continue
+        variants = [v + o for v in variants for o in options][:32]
+    return ' '.join(variants)
 
 # ====================== 权限系统 ======================
 # 0 = 未登录；1~6 = 登录后的权限等级，等级越高包含越低等级的全部权限。
@@ -1418,7 +1480,8 @@ def _parse_iso_datetime(s):
 
 def load_state_log():
     """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈、更新日志。"""
-    global next_feedback_id, next_update_log_id, update_github_enabled, next_admin_popup_id
+    global next_feedback_id, next_update_log_id, update_github_enabled, next_admin_popup_id, notice_2027_image
+    global admin_pass_enabled, admin_pass_value
     if not os.path.exists(STATE_LOG_PATH):
         return
     applied = 0
@@ -1495,6 +1558,7 @@ def load_state_log():
                                 'version': event.get('version', ''),
                                 'title': event.get('title', ''),
                                 'content': event.get('content', ''),
+                                'image': clamp_popup_image(event.get('image', '')),
                                 'time': event.get('time', ''),
                                 'author': event.get('author', ''),
                             })
@@ -1506,6 +1570,8 @@ def load_state_log():
                                 for fld in ('version', 'title', 'content', 'time', 'author'):
                                     if fld in event:
                                         item[fld] = event.get(fld) or ''
+                                if 'image' in event:
+                                    item['image'] = clamp_popup_image(event.get('image'))
                                 break
                     elif etype == 'update_del':
                         uid = int(event.get('id', 0))
@@ -1529,6 +1595,7 @@ def load_state_log():
                                 'id': pid,
                                 'title': clamp_popup_title(event.get('title', '')),
                                 'content': clamp_popup_content(event.get('content', '')),
+                                'image': clamp_popup_image(event.get('image', '')),
                                 'times': _ptimes,
                                 'time': event.get('time', ''),
                                 'author': event.get('author', ''),
@@ -1538,12 +1605,14 @@ def load_state_log():
                         pid = int(event.get('id', 0))
                         for item in admin_popups:
                             if item.get('id') == pid:
-                                for fld in ('title', 'content', 'time', 'author'):
+                                for fld in ('title', 'content', 'time', 'author', 'image'):
                                     if fld in event:
                                         if fld == 'title':
                                             item[fld] = clamp_popup_title(event.get(fld))
                                         elif fld == 'content':
                                             item[fld] = clamp_popup_content(event.get(fld))
+                                        elif fld == 'image':
+                                            item[fld] = clamp_popup_image(event.get(fld))
                                         else:
                                             item[fld] = event.get(fld) or ''
                                 if 'times' in event:
@@ -1578,6 +1647,38 @@ def load_state_log():
                             else:
                                 # 兼容旧日志：旧版每次只记录一次已弹 key
                                 seen_map[pkey] = int(seen_map.get(pkey, 0)) + 1
+                    elif etype == 'popup_unseen':
+                        kh = event.get('kaohao')
+                        pkey = event.get('key', '')
+                        seen_map = admin_popup_seen.get(kh)
+                        if isinstance(seen_map, dict):
+                            seen_map.pop(pkey, None)
+                    elif etype == 'popup_block':
+                        kh = event.get('kaohao')
+                        bkey = str(event.get('key') or '')
+                        if kh and bkey:
+                            bm = admin_popup_blocked.get(kh)
+                            if not isinstance(bm, dict):
+                                bm = {}
+                                admin_popup_blocked[kh] = bm
+                            if event.get('value', True):
+                                bm[bkey] = event.get('title') or '弹窗'
+                            else:
+                                bm.pop(bkey, None)
+                    elif etype == 'notice_2027_seen':
+                        kh = event.get('kaohao')
+                        if kh:
+                            if event.get('value', True):
+                                notice_2027_seen[kh] = True
+                            else:
+                                notice_2027_seen.pop(kh, None)
+                    elif etype == 'admin_pass_cfg':
+                        if 'enabled' in event:
+                            admin_pass_enabled = bool(event.get('enabled'))
+                        if event.get('value'):
+                            admin_pass_value = str(event.get('value'))
+                    elif etype == 'notice_2027_cfg':
+                        notice_2027_image = clamp_popup_image(event.get('image', ''))
                     else:
                         continue
                     applied += 1
@@ -1606,7 +1707,7 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
-# ====================== 更新日志（V2.5.4-beta.2） ======================
+# ====================== 更新日志（V2.5.5） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
 GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
 GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
@@ -1657,6 +1758,210 @@ def clamp_popup_content(text):
 
 def clamp_popup_title(text):
     return str(text or '').strip()[:ADMIN_POPUP_TITLE_MAX_CHARS]
+
+
+def clamp_popup_image(url):
+    """弹窗图片地址：仅允许 http(s)、站内绝对路径或 data:image；空串表示没有图片。"""
+    url = str(url or '').strip()[:2000]
+    if not url:
+        return ''
+    if re.match(r'^(https?://|/|data:image/)', url, re.I):
+        return url
+    return ''
+
+
+# 弹窗 / 更新日志 / 2027 提示图片：本地上传到 static/benditupian，单张不超过 1MB
+BENDITUPIAN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'benditupian')
+BENDITUPIAN_URL_PREFIX = '/static/benditupian/'
+MAX_BENDITUPIAN_IMAGE_BYTES = 1024 * 1024
+_BENDITUPIAN_EXTS = ('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp')
+
+
+def _benditupian_kind_ok(ext, data):
+    """按文件头简单校验图片类型，避免改扩展名上传任意文件。"""
+    if ext in ('jpg', 'jpeg'):
+        return data[:3] == b'\xff\xd8\xff'
+    if ext == 'png':
+        return data[:8] == b'\x89PNG\r\n\x1a\n'
+    if ext == 'gif':
+        return data[:6] in (b'GIF87a', b'GIF89a')
+    if ext == 'webp':
+        return len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP'
+    if ext == 'bmp':
+        return data[:2] == b'BM'
+    return False
+
+
+def save_benditupian_image(file_storage):
+    """把上传的图片保存到 static/benditupian，返回 (url, err_code)。"""
+    if not file_storage or not getattr(file_storage, 'filename', ''):
+        return '', ''
+    ext = os.path.splitext(file_storage.filename or '')[1].lower().lstrip('.')
+    if ext not in _BENDITUPIAN_EXTS:
+        return '', 'image_invalid'
+    try:
+        data = file_storage.read(MAX_BENDITUPIAN_IMAGE_BYTES + 1)
+    except Exception:
+        return '', 'image_invalid'
+    if not data:
+        return '', 'image_invalid'
+    if len(data) > MAX_BENDITUPIAN_IMAGE_BYTES:
+        return '', 'image_too_big'
+    if not _benditupian_kind_ok(ext, data):
+        return '', 'image_invalid'
+    name = '%s_%s.%s' % (datetime.now().strftime('%Y%m%d%H%M%S'), uuid.uuid4().hex[:10], ext)
+    try:
+        os.makedirs(BENDITUPIAN_DIR, exist_ok=True)
+        with open(os.path.join(BENDITUPIAN_DIR, name), 'wb') as fp:
+            fp.write(data)
+    except Exception as e:
+        logging.error('[弹窗图片] 保存失败: %s' % e)
+        return '', 'image_save_fail'
+    return BENDITUPIAN_URL_PREFIX + name, ''
+
+
+def remove_benditupian_image(url):
+    """删除本站 static/benditupian 下由本地上传的图片（外部链接/旧数据不处理）。"""
+    url = str(url or '').strip()
+    if not url.startswith(BENDITUPIAN_URL_PREFIX):
+        return
+    name = url[len(BENDITUPIAN_URL_PREFIX):].split('?', 1)[0]
+    if not name or '/' in name or '\\' in name or name.startswith('.'):
+        return
+    base = os.path.abspath(BENDITUPIAN_DIR)
+    path = os.path.abspath(os.path.join(base, name))
+    try:
+        if os.path.commonpath([base, path]) == base and os.path.isfile(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+# ====================== 弹窗屏蔽 / 2027 提示 / 管理员操作口令 ======================
+admin_popup_blocked = {}    # {考号: {弹窗标识: 标题}}
+notice_2027_seen = {}       # {考号: True}，2027 提示是否已点过“我知道了”
+notice_2027_image = ''      # 2027 提示弹窗插图（本地上传到 static/benditupian，上传后覆盖默认图）
+NOTICE_2027_DEFAULT_IMAGE = '/static/benditupian/notice_2027.png'  # 2027 提示默认插图（红色手绘图案）
+NOTICE_2027_BLOCK_KEY = 'notice_2027'
+NOTICE_2027_SEEN_KEY = 'notice:2027-01-01'
+NOTICE_2027_TITLE = '网站开放范围提示'
+NOTICE_2027_TEXT = '因个人因素和为遵守相关法律法规，《每周新闻》网站暂不对外完整开放，包括‘闲得慌’和‘照片’，非常抱歉qwq……'
+ADMIN_PASS_OWNER_IPS = ('192.0.2.1',)
+ADMIN_PASS_DEFAULT = '123456'
+admin_pass_enabled = True
+admin_pass_value = ADMIN_PASS_DEFAULT
+_ADMIN_PASS_SUPER_PATHS = ('/do_set_perm', '/admin/add_ip', '/admin/op_pass', '/admin/op_pass/action')
+_ADMIN_PASS_JSON_PATHS = ('/get_all_user_passwords', '/get_user_password')
+
+
+def notice_2027_active():
+    """2027-01-01 00:00（北京时间）后显示网站开放范围提示。"""
+    return datetime.now(BEIJING_TZ) >= PERM_SYSTEM_EFFECTIVE
+
+
+def is_admin_pass_owner():
+    return get_client_ip() in ADMIN_PASS_OWNER_IPS
+
+
+def admin_pass_required():
+    return bool(admin_pass_enabled) and not is_admin_pass_owner()
+
+
+def _blocked_popup_map(kaohao):
+    bm = admin_popup_blocked.get(kaohao)
+    if not isinstance(bm, dict):
+        bm = {}
+        admin_popup_blocked[kaohao] = bm
+    return bm
+
+
+def blocked_popup_title(key, stored=''):
+    if key == NOTICE_2027_BLOCK_KEY:
+        return NOTICE_2027_TITLE
+    if str(key).startswith('update:'):
+        return '更新提示'
+    for item in admin_popups:
+        if str(item.get('id')) == str(key):
+            return item.get('title') or '提示'
+    return stored or '弹窗'
+
+
+def _admin_pass_hidden_fields():
+    if request.method == 'POST':
+        pairs = [(k, v) for k, vals in request.form.lists() if k != 'admin_pass' for v in vals]
+    else:
+        pairs = [(k, v) for k, vals in request.args.lists() if k != 'admin_pass' for v in vals]
+    return ''.join(
+        '<input type="hidden" name="%s" value="%s">' % (html_escape(k, quote=True), html_escape(v, quote=True))
+        for k, v in pairs
+    )
+
+
+def render_admin_pass_dialog(error=False):
+    fields = _admin_pass_hidden_fields()
+    method = 'post' if request.method == 'POST' else 'get'
+    err_html = '<div class="ap-err">口令错误，请重新输入</div>' if error else ''
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>管理员操作验证</title>
+<link href="{{ bootstrap_css }}" rel="stylesheet">
+<style>
+body { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; margin:0;
+  font-family:"微软雅黑",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(-45deg,#f0f4f8,#e6f0ff,#d4e4ff,#f0f4f8); background-size:400% 400%; animation:bg 10s ease infinite; }
+@keyframes bg { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+.ap-mask { position:fixed; inset:0; background:rgba(15,23,42,.35); display:flex; align-items:center; justify-content:center; padding:16px; }
+.ap-card { background:#fff; width:100%; max-width:380px; border-radius:16px; padding:24px 22px 20px; box-shadow:0 18px 50px rgba(0,0,0,.25); }
+.ap-title { font-size:19px; font-weight:700; color:#1a3b8c; text-align:center; margin:0 0 6px; }
+.ap-sub { font-size:13px; color:#7a869a; text-align:center; line-height:1.6; margin-bottom:16px; }
+.ap-input { width:100%; box-sizing:border-box; height:44px; border:1px solid #cfd8e8; border-radius:10px; padding:0 12px; font-size:16px; outline:none; }
+.ap-input:focus { border-color:#1a3b8c; box-shadow:0 0 0 2px rgba(26,59,140,.12); }
+.ap-err { color:#e74c3c; font-size:13px; margin-top:8px; text-align:center; }
+.ap-btns { display:flex; gap:10px; margin-top:16px; }
+.ap-btn { flex:1; height:42px; border-radius:10px; border:none; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; display:flex; align-items:center; justify-content:center; }
+.ap-btn.primary { background:#1a3b8c; color:#fff; }
+.ap-btn.ghost { background:#eef2ff; color:#1a3b8c; }
+</style>
+</head>
+<body>
+<div class="ap-mask">
+  <form class="ap-card" method="{{ method }}" action="{{ action }}">
+    {{ fields|safe }}
+    <h2 class="ap-title">🔒 管理员操作验证</h2>
+    <div class="ap-sub">当前 IP 执行管理员操作需要输入操作口令</div>
+    <input class="ap-input" type="password" name="admin_pass" placeholder="请输入操作口令" autocomplete="off" autofocus required>
+    {{ err_html|safe }}
+    <div class="ap-btns">
+      <a class="ap-btn ghost" href="{{ url_for('admin') }}">取消</a>
+      <button class="ap-btn primary" type="submit">确认</button>
+    </div>
+  </form>
+</div>
+</body>
+</html>
+''', bootstrap_css=bootstrap_css, method=method, action=request.path, fields=fields, err_html=err_html)
+
+
+def require_admin_pass(f):
+    """非站长 IP 执行管理员操作时，每次都要输入操作口令。"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if request.path in _ADMIN_PASS_SUPER_PATHS or request.path.startswith('/admin/unban_ip/'):
+            if not is_super_admin():
+                return f(*args, **kwargs)
+        if not can_access_admin() or not admin_pass_required():
+            return f(*args, **kwargs)
+        supplied = (request.values.get('admin_pass') or '').strip()
+        if supplied == admin_pass_value:
+            return f(*args, **kwargs)
+        if request.path in _ADMIN_PASS_JSON_PATHS:
+            return jsonify({'success': False, 'need_admin_pass': True, 'message': '请输入管理员操作口令'})
+        return render_admin_pass_dialog(error=bool(supplied))
+    return decorated_function
 _UPDATE_FAIL_CACHE_SECONDS = 60
 
 
@@ -1747,6 +2052,7 @@ def get_effective_update_log(force_github=False):
     if update_logs:
         item = max(update_logs, key=lambda x: x.get('id', 0))
         d = dict(item)
+        d['image'] = clamp_popup_image(item.get('image', ''))
         d['source'] = 'manual'
         d['key'] = 'manual:%s:%s' % (item.get('id'), item.get('version', ''))
         return d
@@ -1760,6 +2066,7 @@ def get_effective_update_log(force_github=False):
         'version': version,
         'title': str(gh.get('title') or version).strip(),
         'content': clean_update_content(gh.get('content') or '') or '暂无详细更新说明',
+        'image': '',
         'time': str(gh.get('time') or '').strip(),
         'url': str(gh.get('url') or '').strip(),
         'source': 'github',
@@ -2162,7 +2469,7 @@ def index():
             border-radius: 12px;
             margin-top: 18px;
             object-fit: cover;
-            cursor: pointer;
+            cursor: default;
         }
         @media (max-width: 480px) {
             .main-card {
@@ -2192,7 +2499,7 @@ def index():
         <div class="btn-group-custom">
             <button class="btn-custom" onclick="location.href='{{ url_for('login_page') }}'">登陆</button>
         </div>
-        <img src="/static/mzxw_1.png" class="avatar-img" alt="图标" onclick="openImageViewer('/static/mzxw_1.png')" onerror="this.style.display='none'">
+        <img src="/static/mzxw_1.png" class="avatar-img no-zoom" alt="图标" onerror="this.style.display='none'">
     </div>
     <script>
         function openImageViewer(src) {
@@ -2315,7 +2622,7 @@ def index():
             document.body.appendChild(overlay);
         }
         document.querySelectorAll('img[src*="/static/"]').forEach(img => {
-            if (!img.onclick) {
+            if (!img.onclick && !img.classList.contains('no-zoom')) {
                 const src = img.src;
                 img.style.cursor = 'pointer';
                 img.onclick = function(e) {
@@ -3051,7 +3358,7 @@ def mzxw():
             max-height: 500px;
             object-fit: contain;
             border-radius: 8px;
-            cursor: pointer;
+            cursor: default;
             display: block;
             margin: 0 auto;
         }
@@ -3066,15 +3373,15 @@ def mzxw():
     <div class="page-title">《每周新闻》相关文件</div>
     <div class="img-card">
         <h5>《每周新闻 观看须知》</h5>
-        <img src="/static/mzxw_gkxz.jpg" alt="观看须知" onclick="openImageViewer('/static/mzxw_gkxz.jpg')" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
+        <img src="/static/mzxw_gkxz.jpg" class="no-zoom" alt="观看须知" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
     </div>
     <div class="img-card">
         <h5>《每周新闻 互动系统同意事项》</h5>
-        <img src="/static/mzxw_hdxttysx.jpg" alt="互动系统同意事项" onclick="openImageViewer('/static/mzxw_hdxttysx.jpg')" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
+        <img src="/static/mzxw_hdxttysx.jpg" class="no-zoom" alt="互动系统同意事项" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
     </div>
     <div class="img-card">
         <h5>《每周新闻 网络内容同意事项》</h5>
-        <img src="/static/mzxw_wlnrtysx.jpg" alt="网络内容同意事项" onclick="openImageViewer('/static/mzxw_wlnrtysx.jpg')" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
+        <img src="/static/mzxw_wlnrtysx.jpg" class="no-zoom" alt="网络内容同意事项" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22200%22><rect width=%22300%22 height=%22200%22 fill=%22%23eee%22/><text x=%22150%22 y=%22100%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23999%22>图片加载失败</text></svg>'">
     </div>
     <script>
         function openImageViewer(src) {
@@ -4040,7 +4347,7 @@ def card():
         <div class="filter-section">
             <div class="search-group">
                 <label for="searchInput" id="searchLabel">搜索：</label>
-                <input type="text" id="searchInput" placeholder="请输入名字、完整考号或学号后两位" oninput="filterCards()">
+                <input type="text" id="searchInput" placeholder="请输入名字、首字母、完整考号或学号后两位" oninput="filterCards()">
             </div>
             <div class="filter-group">
                 <label for="genderFilter">检索：</label>
@@ -4055,7 +4362,7 @@ def card():
         <div class="section-title" id="studentTitle">学生档案</div>
         <div class="card-grid" id="studentGrid">
             {% for user in filtered_user_data %}
-            <div class="card-item student-card" data-name="{{ user['name'] }}" data-kaohao="{{ user['kaohao'] }}" data-gender="{{ user['gender'] }}" data-type="student" data-subject="">
+            <div class="card-item student-card" data-name="{{ user['name'] }}" data-py="{{ name_initials(user['name']) }}" data-kaohao="{{ user['kaohao'] }}" data-gender="{{ user['gender'] }}" data-type="student" data-subject="">
                 <div class="name">{{ user['name'] }}</div>
                 <div class="info-row"><span class="label">考号：</span><span>{{ user['kaohao'] }}</span></div>
                 <div class="info-row"><span class="label">职位：</span><span>{{ user['position'] }}</span></div>
@@ -4071,7 +4378,7 @@ def card():
         <div class="section-title teacher-title" id="teacherTitle">教师档案</div>
         <div class="card-grid" id="teacherGrid">
             {% for teacher in teacher_data %}
-            <div class="card-item teacher-card" data-name="{{ teacher['name'] }}" data-kaohao="" data-gender="老师" data-type="teacher" data-subject="{{ teacher['subject'] }}">
+            <div class="card-item teacher-card" data-name="{{ teacher['name'] }}" data-py="{{ name_initials(teacher['name']) }}" data-kaohao="" data-gender="老师" data-type="teacher" data-subject="{{ teacher['subject'] }}">
                 <div class="name">{{ teacher['name'] if teacher['name'] else '（姓名待补充）' }}</div>
                 <div class="info-row"><span class="label">所教科目：</span><span>{{ teacher['subject'] }}</span></div>
                 <div class="info-row"><span class="label">外号：</span><span>{{ teacher['nickname'] if teacher['nickname'] else '无' }}</span></div>
@@ -4082,19 +4389,24 @@ def card():
                 <div class="info-row"><span class="label">纪律：</span><span>{{ teacher['discipline'] if teacher['discipline'] else '无' }}</span></div>
                 <div class="info-row"><span class="label">教学进度：</span><span>{{ teacher['progress'] if teacher['progress'] else '无' }}</span></div>
                 <div class="info-row"><span class="label">学生喜爱程度：</span><span>{{ teacher['like'] if teacher['like'] else '无' }}</span></div>
+                <div class="info-row"><span class="label">名言：</span><span>{{ teacher.get('quote') if teacher.get('quote') else '无' }}</span></div>
                 <div class="info-row"><span class="label">事迹：</span><span>{{ teacher['achievement'] if teacher['achievement'] else '无' }}</span></div>
             </div>
             {% endfor %}
         </div>
     </div>
     <script>
+        function matchPy(card, searchVal) {
+            const py = card.dataset.py || '';
+            return py.split(' ').some(item => item && item.includes(searchVal));
+        }
         function filterCards() {
             const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
             const genderVal = document.getElementById('genderFilter').value;
             if (genderVal === '老师') {
-                document.getElementById('searchInput').placeholder = '请输入名字或所教课目';
+                document.getElementById('searchInput').placeholder = '请输入名字、首字母或所教课目';
             } else {
-                document.getElementById('searchInput').placeholder = '请输入名字、完整考号或学号后两位';
+                document.getElementById('searchInput').placeholder = '请输入名字、首字母、完整考号或学号后两位';
             }
             const studentCards = document.querySelectorAll('#studentGrid .card-item');
             studentCards.forEach(card => {
@@ -4106,6 +4418,7 @@ def card():
                 let matchGender = true;
                 if (searchVal) {
                     matchSearch = name.includes(searchVal)
+                        || matchPy(card, searchVal)
                         || kaohao === searchVal
                         || kaohaoTail === searchVal
                         || (searchVal.length === 1 && kaohao.slice(-1) === searchVal);
@@ -4130,7 +4443,7 @@ def card():
                 let matchSearch = true;
                 let matchGender = false;
                 if (searchVal) {
-                    matchSearch = name.includes(searchVal) || subject.includes(searchVal);
+                    matchSearch = name.includes(searchVal) || subject.includes(searchVal) || matchPy(card, searchVal);
                 }
                 if (genderVal === 'all' || genderVal === '老师') {
                     matchGender = true;
@@ -4165,7 +4478,7 @@ def card():
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, filtered_user_data=filtered_user_data, teacher_data=teacher_data, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, filtered_user_data=filtered_user_data, teacher_data=teacher_data, dark_mode_css=dark_mode_css, name_initials=name_initials)
 
 @app.route('/news')
 @login_required
@@ -4631,11 +4944,8 @@ def news_formal():
                 el.src = url;
                 el.alt = alt;
                 el.loading = "lazy";
-                el.style.cursor = 'pointer';
-                el.onclick = function(e) {
-                    e.stopPropagation();
-                    openImageViewer(url);
-                };
+                el.className = 'no-zoom';
+                el.style.cursor = 'default';
                 return el;
             }
 
@@ -4984,11 +5294,8 @@ def news_rule():
             img.src = imgUrl;
             img.alt = num + "图片";
             img.loading = "lazy";
-            img.style.cursor = 'pointer';
-            img.onclick = function(e) {
-                e.stopPropagation();
-                openImageViewer(imgUrl);
-            };
+            img.className = 'no-zoom';
+            img.style.cursor = 'default';
             img.onerror = function() {
                 imgBox.innerHTML = '<p style="color: #999; font-size: 18px; margin: 0;">图片加载失败</p>';
             };
@@ -5702,6 +6009,9 @@ def user():
     if latest_update:
         _content = (latest_update.get('content') or '').strip()
         update_excerpt = _content[:140] + ('…' if len(_content) > 140 else '')
+    blocked_popup_items = []
+    for _bk, _bt in (admin_popup_blocked.get(login_kaohao) or {}).items():
+        blocked_popup_items.append({'key': _bk, 'title': blocked_popup_title(_bk, _bt)})
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -5963,6 +6273,18 @@ def user():
             white-space: pre-line;
             word-break: break-word;
         }
+        .pc-update-img {
+            max-width: 100%;
+            max-height: 200px;
+            margin-top: 8px;
+            border-radius: 10px;
+            display: block;
+            object-fit: contain;
+            background: #f3f6fc;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
         .pc-logout-form { margin: 0; }
         .pc-logout {
             width: 100%;
@@ -6103,6 +6425,9 @@ def user():
             {% if latest_update.version and latest_update.title and latest_update.title != latest_update.version %}
             <div class="pc-sub" style="margin-top: 4px;">{{ latest_update.title }}</div>
             {% endif %}
+            {% if latest_update.get('image') %}
+            <img class="pc-update-img no-zoom" src="{{ latest_update.get('image') }}" alt="" draggable="false" onerror="this.style.display='none'">
+            {% endif %}
             {% if update_excerpt %}
             <div class="pc-update-content">{{ update_excerpt }}</div>
             {% endif %}
@@ -6132,16 +6457,36 @@ def user():
         </div>
         {% endif %}
 
+        <div class="pc-card" id="pc-popups">
+            <div class="pc-title">弹窗设置</div>
+            <div class="pc-row-desc" style="margin-bottom:10px;">以下弹窗已被你设为「以后不再弹出」，可以在这里重新启用：</div>
+            {% if blocked_popups %}
+            <div class="pc-feed-list">
+                {% for b in blocked_popups %}
+                <div class="pc-feed-item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <div class="pc-feed-content">{{ b.title }}</div>
+                    <form method="post" action="{{ url_for('user_popup_unblock') }}" style="margin:0;flex-shrink:0;">
+                        <input type="hidden" name="key" value="{{ b.key }}">
+                        <button type="submit" class="pc-link-btn" style="margin-top:0;padding:6px 14px;font-size:13px;">启用</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="pc-empty">暂无被禁止弹出的弹窗</div>
+            {% endif %}
+        </div>
+
         <form class="pc-logout-form" action="{{ url_for('logout') }}" method="get" data-confirm="确定要退出登录吗？">
             <button type="submit" class="pc-logout">退出登录</button>
         </form>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt, blocked_popups=blocked_popup_items)
 
 
-# ====================== 更新日志页面（V2.5.4-beta.2） ======================
+# ====================== 更新日志页面（V2.5.5） ======================
 @app.route('/update_log')
 @login_required
 def changelog():
@@ -6163,10 +6508,13 @@ def changelog():
         'imported': '已把 GitHub 最新发布导入为手动更新日志',
         'import_fail': '导入失败：没有读取到 GitHub 最新发布',
         'invalid': '请填写更新内容后再保存',
+        'image_too_big': '图片过大：单张图片不能超过 1MB',
+        'image_invalid': '图片格式不支持或文件损坏（支持 jpg/png/gif/webp/bmp）',
+        'image_save_fail': '图片保存失败，请稍后重试',
     }
     msg_code = request.args.get('msg', '')
     msg_text = msg_map.get(msg_code, '')
-    msg_type = 'err' if msg_code in ('refreshed_fail', 'refreshed_stale', 'import_fail', 'invalid') else 'ok'
+    msg_type = 'err' if msg_code in ('refreshed_fail', 'refreshed_stale', 'import_fail', 'invalid', 'image_too_big', 'image_invalid', 'image_save_fail') else 'ok'
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -6223,6 +6571,11 @@ def changelog():
         .cl-sub { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
         .cl-content { font-size: 14px; color: #333; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
         .cl-content.small { font-size: 13px; color: #444; margin-top: 6px; }
+        .cl-img-wrap { margin: 8px 0 4px; }
+        .cl-img { max-width: 100%; max-height: 360px; border-radius: 10px; display: block; object-fit: contain; background: #f3f6fc; pointer-events: none; user-select: none; -webkit-user-select: none; }
+        .cl-form input[type="checkbox"] { width: auto; padding: 0; }
+        .cl-form label.cl-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
+        .cl-form-preview { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; object-fit: contain; background: #f3f6fc; }
         .cl-empty { background: #f5f5f5; color: #777; border-radius: 10px; padding: 18px; text-align: center; font-size: 14px; margin-bottom: 16px; }
         .cl-admin { background: #fffaf0; border: 1px solid #ffe0b2; border-radius: 12px; padding: 14px 14px 12px; margin-bottom: 18px; }
         .cl-admin-head { font-size: 15px; font-weight: 700; color: #b45309; margin-bottom: 10px; }
@@ -6277,6 +6630,9 @@ def changelog():
                 {% elif latest.time %}
                 <div class="cl-sub">{{ latest.time }}</div>
                 {% endif %}
+                {% if latest.get('image') %}
+                <div class="cl-img-wrap"><img class="cl-img no-zoom" src="{{ latest.get('image') }}" alt="" draggable="false" onerror="this.parentNode.style.display='none'"></div>
+                {% endif %}
                 <div class="cl-content">{{ latest.content or '暂无详细更新说明' }}</div>
                 {% if latest.source == 'github' and latest.url %}
                 <div style="margin-top:10px;"><a class="cl-btn ghost small" href="{{ latest.url }}" target="_blank" rel="noopener">在 GitHub 查看本次发布 →</a></div>
@@ -6306,13 +6662,14 @@ def changelog():
                 </div>
                 <details class="cl-add" {% if not update_logs %}open{% endif %}>
                     <summary>＋ 增加更新日志</summary>
-                    <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
+                    <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}" enctype="multipart/form-data">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 v2.5.4-beta.2）<input type="text" name="version" placeholder="v2.5.4-beta.2"></label>
-                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.4-beta.2 更新提示"></label>
+                            <label>版本号（如 v2.5.5）<input type="text" name="version" placeholder="v2.5.5"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.5 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
+                        <label>更新日志图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
                         <div><button type="submit" class="cl-btn">保存更新日志</button></div>
                     </form>
                 </details>
@@ -6328,12 +6685,15 @@ def changelog():
                         <b>{{ e.title or ('更新日志 ' ~ e.version) }}</b>
                         <span>{% if e.version %}{{ e.version }} · {% endif %}{{ e.time }}{% if e.author %} · {{ e.author }}{% endif %}</span>
                     </div>
+                    {% if e.get('image') %}
+                    <div class="cl-img-wrap"><img class="cl-img no-zoom" src="{{ e.get('image') }}" alt="" draggable="false" onerror="this.parentNode.style.display='none'"></div>
+                    {% endif %}
                     <div class="cl-content small">{{ e.content }}</div>
                     {% if is_manager %}
                     <div class="cl-item-actions">
                         <details class="cl-edit">
                             <summary>修改这条</summary>
-                            <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}">
+                            <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}" enctype="multipart/form-data">
                                 <input type="hidden" name="act" value="edit">
                                 <input type="hidden" name="id" value="{{ e.id }}">
                                 <div class="row2">
@@ -6341,6 +6701,11 @@ def changelog():
                                     <label>标题<input type="text" name="title" value="{{ e.title }}"></label>
                                 </div>
                                 <label>更新内容<textarea name="content" rows="6" required>{{ e.content }}</textarea></label>
+                                <label>更新日志图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
+                                {% if e.get('image') %}
+                                <label class="cl-check"><input type="checkbox" name="remove_image" value="1"> 删除当前图片</label>
+                                <img class="cl-form-preview no-zoom" src="{{ e.get('image') }}" alt="" onerror="this.style.display='none'">
+                                {% endif %}
                                 <div><button type="submit" class="cl-btn small">保存修改</button></div>
                             </form>
                         </details>
@@ -6383,13 +6748,16 @@ def changelog_action():
         version = (request.form.get('version') or '').strip()
         title = (request.form.get('title') or '').strip()
         content = (request.form.get('content') or '').strip()
-        if content:
+        image, img_err = save_benditupian_image(request.files.get('image_file'))
+        if img_err:
+            msg = img_err
+        elif content:
             if not title:
                 title = ('更新日志 ' + version).strip() if version else '更新日志'
             uid = next_update_log_id
             next_update_log_id += 1
             entry = {
-                'id': uid, 'version': version, 'title': title, 'content': content,
+                'id': uid, 'version': version, 'title': title, 'content': content, 'image': image,
                 'time': datetime.now().strftime('%Y-%m-%d %H:%M'),
                 'author': session.get('login_name', ''),
             }
@@ -6405,23 +6773,41 @@ def changelog_action():
         version = (request.form.get('version') or '').strip()
         title = (request.form.get('title') or '').strip()
         content = (request.form.get('content') or '').strip()
-        if target is not None and content:
+        new_image, img_err = save_benditupian_image(request.files.get('image_file'))
+        if img_err:
+            msg = img_err
+        elif target is not None and content:
             if not title:
                 title = ('更新日志 ' + version).strip() if version else '更新日志'
+            old_image = target.get('image', '')
+            if new_image:
+                image = new_image
+            elif request.form.get('remove_image'):
+                image = ''
+            else:
+                image = clamp_popup_image(old_image)
             target['version'] = version
             target['title'] = title
             target['content'] = content
-            append_state_event('update_edit', id=uid, version=version, title=title, content=content)
+            target['image'] = image
+            append_state_event('update_edit', id=uid, version=version, title=title, content=content, image=image)
+            if image != old_image:
+                remove_benditupian_image(old_image)
             msg = 'edited'
     elif act == 'delete':
         try:
             uid = int(request.form.get('id', '0'))
         except (TypeError, ValueError):
             uid = 0
+        target = next((x for x in update_logs if x.get('id') == uid), None)
+        old_image = target.get('image', '') if target else ''
         update_logs[:] = [x for x in update_logs if x.get('id') != uid]
         append_state_event('update_del', id=uid)
+        remove_benditupian_image(old_image)
         msg = 'deleted'
     elif act == 'clear':
+        for _item in list(update_logs):
+            remove_benditupian_image(_item.get('image', ''))
         update_logs[:] = []
         append_state_event('update_clear')
         msg = 'cleared'
@@ -6448,7 +6834,7 @@ def changelog_action():
             uid = next_update_log_id
             next_update_log_id += 1
             entry = {
-                'id': uid, 'version': version, 'title': title, 'content': content,
+                'id': uid, 'version': version, 'title': title, 'content': content, 'image': '',
                 'time': datetime.now().strftime('%Y-%m-%d %H:%M'),
                 'author': session.get('login_name', ''),
             }
@@ -8400,20 +8786,31 @@ def home():
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     update_popup = None
+    update_popup_block_key = ''
     latest_update = get_effective_update_log()
     if latest_update:
-        seen_key = update_seen.get(login_kaohao, '')
-        if seen_key != latest_update.get('key'):
-            update_seen[login_kaohao] = latest_update.get('key', '')
-            append_state_event('update_seen', kaohao=login_kaohao, version_key=latest_update.get('key', ''))
-            update_popup = latest_update
+        update_popup_block_key = 'update:' + str(latest_update.get('key', ''))
+        if update_popup_block_key not in (admin_popup_blocked.get(login_kaohao) or {}):
+            seen_key = update_seen.get(login_kaohao, '')
+            if seen_key != latest_update.get('key'):
+                update_seen[login_kaohao] = latest_update.get('key', '')
+                append_state_event('update_seen', kaohao=login_kaohao, version_key=latest_update.get('key', ''))
+                update_popup = latest_update
+        else:
+            update_popup_block_key = ''
     # 弹窗管理里的自定义弹窗：按顺序排在“更新提示”等弹窗之后弹出；
     # 未达到显示次数的先放进队列，真正弹出时由前端调用 /api/popup_seen 记录一次。
     admin_popup_queue = []
+    _blocked_popup_map_cur = admin_popup_blocked.get(login_kaohao)
+    if not isinstance(_blocked_popup_map_cur, dict):
+        _blocked_popup_map_cur = {}
     _seen_popup_map = admin_popup_seen.get(login_kaohao)
     if not isinstance(_seen_popup_map, dict):
         _seen_popup_map = {}
     for _item in admin_popups:
+        _pid = str(_item.get('id', ''))
+        if _pid and _pid in _blocked_popup_map_cur:
+            continue
         _pkey = admin_popup_key(_item)
         _ptimes = parse_admin_popup_times(_item.get('times', 1), default=1)
         if _ptimes is None:
@@ -8426,9 +8823,16 @@ def home():
             continue
         admin_popup_queue.append({
             'key': _pkey,
+            'block_key': _pid,
             'title': _item.get('title', ''),
             'content': clamp_popup_content(_item.get('content', '')),
+            'image': clamp_popup_image(_item.get('image', '')),
         })
+    popup_notice_2027 = bool(
+        notice_2027_active()
+        and NOTICE_2027_BLOCK_KEY not in _blocked_popup_map_cur
+        and not notice_2027_seen.get(login_kaohao)
+    )
     # 主页侧边栏：按权限系统的分类（一~六权限）列出各功能入口，无权限的显示锁定
     show_super = is_super_admin()
     sidebar_groups = []
@@ -8753,6 +9157,51 @@ def home():
         }
         .update-btn.ghost { background: #f1f3f7; color: #1a3b8c; }
         .update-btn:active { transform: scale(0.97); }
+        .update-popup-img {
+            display: block;
+            max-width: 100%;
+            max-height: 260px;
+            width: auto;
+            margin: 0 auto 14px;
+            border-radius: 10px;
+            object-fit: contain;
+            background: #f4f7fc;
+            cursor: default;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .popup-block-btn {
+            margin-top: 10px;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: center;
+            font-size: 12.5px;
+            color: #8a94a8;
+            text-decoration: underline;
+            cursor: pointer;
+            padding: 4px;
+        }
+        .update-card.notice-2027-card {
+            max-width: 420px;
+            text-align: center;
+            padding: 26px 22px 18px;
+        }
+        .notice-2027-art { margin: 0 auto 6px; width: 150px; max-width: 60%; }
+        .notice-2027-art svg { width: 100%; height: auto; display: block; }
+        .notice-2027-img { margin: 0 auto 8px; width: 122px; max-width: 56%; max-height: 230px; display: block; object-fit: contain; border-radius: 10px; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; mix-blend-mode: multiply; }
+        .notice-2027-text {
+            color: #e0534c;
+            font-size: 16.5px;
+            line-height: 1.85;
+            text-align: center;
+            word-break: break-word;
+            margin: 4px 0 6px;
+        }
+        @media (max-width: 420px) {
+            .notice-2027-text { font-size: 15px; }
+        }
         /* ===== 主页侧边栏（权限系统分类导航，可收缩） ===== */
         .home-sidebar {
             position: fixed;
@@ -9054,11 +9503,17 @@ def home():
             {% elif update_popup.time %}
             <div class="update-sub">{{ update_popup.time }}</div>
             {% endif %}
+            {% if update_popup.get('image') %}
+            <img class="update-popup-img no-zoom" src="{{ update_popup.get('image') }}" alt="" draggable="false" onerror="this.style.display='none'">
+            {% endif %}
             <div class="update-content">{{ update_popup.content or '暂无更新说明' }}</div>
             <div class="update-btns">
                 <a class="update-btn ghost" href="{{ url_for('changelog') }}">查看更新日志</a>
                 <button type="button" class="update-btn" onclick="closeUpdatePopup()">我知道了</button>
             </div>
+            {% if update_popup_block_key %}
+            <button type="button" class="popup-block-btn" onclick="blockUpdatePopup()">以后不再弹出</button>
+            {% endif %}
         </div>
     </div>
     {% endif %}
@@ -9083,9 +9538,29 @@ def home():
         }
         /* 弹窗管理里的自定义弹窗：等“更新提示”等弹窗关闭后按顺序依次弹出 */
         window.ADMIN_POPUPS = {{ admin_popup_queue|tojson }};
+        window.POPUP_NOTICE_2027 = {{ popup_notice_2027|tojson }};
+        window.POPUP_NOTICE_2027_TEXT = {{ notice_text_2027|tojson }};
+        window.POPUP_NOTICE_2027_IMAGE = {{ notice_2027_image|tojson }};
+        window.UPDATE_POPUP_BLOCK_KEY = {{ update_popup_block_key|tojson }};
+        function blockUpdatePopup() {
+            try {
+                if (window.fetch && window.UPDATE_POPUP_BLOCK_KEY) {
+                    fetch('{{ url_for('api_popup_block') }}', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        credentials: 'same-origin',
+                        body: JSON.stringify({key: window.UPDATE_POPUP_BLOCK_KEY, title: '更新提示'})
+                    });
+                }
+            } catch (e) {}
+            closeUpdatePopup();
+        }
         (function () {
             var idx = 0;
-            var queue = window.ADMIN_POPUPS || [];
+            var queue = (window.ADMIN_POPUPS || []).slice();
+            if (window.POPUP_NOTICE_2027) {
+                queue.unshift({special: 'notice2027', key: 'notice_2027', block_key: 'notice_2027', title: '网站开放范围提示'});
+            }
 
             function markSeen(key) {
                 try {
@@ -9100,6 +9575,28 @@ def home():
                 } catch (e) {}
             }
 
+            function blockPopup(key, title) {
+                try {
+                    if (window.fetch && key) {
+                        fetch('{{ url_for('api_popup_block') }}', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            credentials: 'same-origin',
+                            body: JSON.stringify({key: key, title: title || ''})
+                        });
+                    }
+                } catch (e) {}
+            }
+
+            var NOTICE_SVG = '<svg viewBox="0 0 180 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+                + '<g fill="none" stroke="#e0534c" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">'
+                + '<path d="M40 106 H86"/>'
+                + '<path d="M46 56 L78 88 M78 56 L46 88"/>'
+                + '<path d="M110 120 L129 40"/>'
+                + '<path d="M88 46 Q122 8 164 42"/>'
+                + '<path d="M88 46 L98 34 M164 42 L155 55"/>'
+                + '</g></svg>';
+
             function openPopup(item) {
                 var mask = document.createElement('div');
                 mask.className = 'update-mask show';
@@ -9108,18 +9605,51 @@ def home():
                 card.className = 'update-card';
                 card.setAttribute('role', 'dialog');
                 card.setAttribute('aria-modal', 'true');
-                var badge = document.createElement('div');
-                badge.className = 'update-badge';
-                badge.textContent = '提示';
-                card.appendChild(badge);
-                var title = document.createElement('h3');
-                title.className = 'update-title';
-                title.textContent = item.title || '提示';
-                card.appendChild(title);
-                var content = document.createElement('div');
-                content.className = 'update-content';
-                content.textContent = item.content || '';
-                card.appendChild(content);
+
+                if (item.special === 'notice2027') {
+                    card.className = 'update-card notice-2027-card';
+                    var art = document.createElement('div');
+                    art.className = 'notice-2027-art';
+                    art.innerHTML = NOTICE_SVG;
+                    if (window.POPUP_NOTICE_2027_IMAGE) {
+                        var nimg = document.createElement('img');
+                        nimg.className = 'notice-2027-img no-zoom';
+                        nimg.src = window.POPUP_NOTICE_2027_IMAGE;
+                        nimg.alt = '';
+                        nimg.draggable = false;
+                        art.style.display = 'none';
+                        nimg.onerror = function () { this.style.display = 'none'; art.style.display = 'block'; };
+                        card.appendChild(nimg);
+                    }
+                    card.appendChild(art);
+                    var txt = document.createElement('div');
+                    txt.className = 'notice-2027-text';
+                    txt.textContent = window.POPUP_NOTICE_2027_TEXT || '';
+                    card.appendChild(txt);
+                } else {
+                    var badge = document.createElement('div');
+                    badge.className = 'update-badge';
+                    badge.textContent = '提示';
+                    card.appendChild(badge);
+                    var title = document.createElement('h3');
+                    title.className = 'update-title';
+                    title.textContent = item.title || '提示';
+                    card.appendChild(title);
+                    if (item.image) {
+                        var img = document.createElement('img');
+                        img.className = 'update-popup-img no-zoom';
+                        img.src = item.image;
+                        img.alt = '';
+                        img.draggable = false;
+                        img.onerror = function () { this.style.display = 'none'; };
+                        card.appendChild(img);
+                    }
+                    var content = document.createElement('div');
+                    content.className = 'update-content';
+                    content.textContent = item.content || '';
+                    card.appendChild(content);
+                }
+
                 var btns = document.createElement('div');
                 btns.className = 'update-btns';
                 var ok = document.createElement('button');
@@ -9128,6 +9658,13 @@ def home():
                 ok.textContent = '我知道了';
                 btns.appendChild(ok);
                 card.appendChild(btns);
+
+                var blockBtn = document.createElement('button');
+                blockBtn.type = 'button';
+                blockBtn.className = 'popup-block-btn';
+                blockBtn.textContent = '以后不再弹出';
+                card.appendChild(blockBtn);
+
                 mask.appendChild(card);
 
                 function onKey(e) {
@@ -9139,6 +9676,11 @@ def home():
                     showNext();
                 }
                 ok.onclick = close;
+                blockBtn.onclick = function (ev) {
+                    ev.stopPropagation();
+                    blockPopup(item.block_key || item.key, item.title || '提示');
+                    close();
+                };
                 mask.onclick = function (ev) { if (ev.target === mask) { close(); } };
                 window.addEventListener('keydown', onKey);
                 document.body.appendChild(mask);
@@ -9166,7 +9708,7 @@ def home():
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, dark_mode=dark_mode, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp, update_popup=update_popup, admin_popup_queue=admin_popup_queue, sidebar_groups=sidebar_groups)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, show_admin=show_admin, is_teacher=is_teacher, is_public=is_public, welcome_msg=welcome_msg, dark_mode_css=dark_mode_css, dark_mode=dark_mode, can_history_admin=can_history_admin, perm=perm, perm_name=perm_name, perm_active=perm_active, show_icp=show_icp, update_popup=update_popup, admin_popup_queue=admin_popup_queue, sidebar_groups=sidebar_groups, popup_notice_2027=popup_notice_2027, notice_text_2027=NOTICE_2027_TEXT, notice_2027_image=(notice_2027_image or NOTICE_2027_DEFAULT_IMAGE), update_popup_block_key=update_popup_block_key)
 
 # ====================== 弹窗管理（/admin/popup） ======================
 @app.route('/api/popup_seen', methods=['POST'])
@@ -9176,6 +9718,13 @@ def api_popup_seen():
     data = request.get_json(silent=True) or {}
     key = str(data.get('key') or request.form.get('key') or '').strip()
     kh = session.get('login_kaohao', '')
+    if key == NOTICE_2027_BLOCK_KEY:
+        if kh:
+            if not notice_2027_seen.get(kh):
+                notice_2027_seen[kh] = True
+                append_state_event('notice_2027_seen', kaohao=kh, value=True)
+            return jsonify({'ok': True})
+        return jsonify({'ok': False})
     target = next((p for p in admin_popups if admin_popup_key(p) == key), None)
     if key and kh and target is not None:
         times = parse_admin_popup_times(target.get('times', 1), default=1)
@@ -9198,6 +9747,49 @@ def api_popup_seen():
     return jsonify({'ok': False})
 
 
+@app.route('/api/popup_block', methods=['POST'])
+@login_required
+def api_popup_block():
+    """用户在弹窗上选择“以后不再弹出”：记录到该账号的屏蔽列表。"""
+    data = request.get_json(silent=True) or request.form
+    key = str(data.get('key') or '').strip()
+    title = str(data.get('title') or '').strip()[:60]
+    kh = session.get('login_kaohao', '')
+    if not kh or not key:
+        return jsonify({'ok': False})
+    bm = _blocked_popup_map(kh)
+    if key == NOTICE_2027_BLOCK_KEY:
+        title = NOTICE_2027_TITLE
+    else:
+        title = blocked_popup_title(key, title)
+    bm[key] = title or '弹窗'
+    append_state_event('popup_block', kaohao=kh, key=key, title=bm[key], value=True)
+    return jsonify({'ok': True})
+
+
+@app.route('/user/popup_unblock', methods=['POST'])
+@login_required
+def user_popup_unblock():
+    """个人中心里重新启用之前设为“不再弹出”的弹窗。"""
+    key = str(request.form.get('key') or '').strip()
+    kh = session.get('login_kaohao', '')
+    bm = admin_popup_blocked.get(kh)
+    if key and isinstance(bm, dict) and key in bm:
+        title = bm.pop(key, '')
+        append_state_event('popup_block', kaohao=kh, key=key, title=title, value=False)
+        seen_map = admin_popup_seen.get(kh)
+        if isinstance(seen_map, dict):
+            for old_key in [k for k in list(seen_map.keys()) if k.startswith(key + ':')]:
+                seen_map.pop(old_key, None)
+                append_state_event('popup_unseen', kaohao=kh, key=old_key)
+        if key == NOTICE_2027_BLOCK_KEY and notice_2027_seen.pop(kh, None):
+            append_state_event('notice_2027_seen', kaohao=kh, value=False)
+        if key.startswith('update:') and update_seen.get(kh):
+            update_seen[kh] = ''
+            append_state_event('update_seen', kaohao=kh, version_key='')
+    return redirect(url_for('user', _anchor='pc-popups'))
+
+
 @app.route('/admin/popup')
 @check_admin_access
 @login_required
@@ -9212,10 +9804,14 @@ def admin_popup():
         'moved': '已调整弹出顺序',
         'invalid': '请填写弹窗内容后再保存',
         'invalid_times': '显示次数需为 -1（无限次）或 1~100 之间的整数，不能为 0',
+        'image_too_big': '图片过大：单张图片不能超过 1MB',
+        'image_invalid': '图片格式不支持或文件损坏（支持 jpg/png/gif/webp/bmp）',
+        'image_save_fail': '图片保存失败，请稍后重试',
+        'notice_img_saved': '2027 提示图片已保存',
     }
     msg_code = request.args.get('msg', '')
     msg_text = msg_map.get(msg_code, '')
-    msg_type = 'err' if msg_code in ('invalid', 'invalid_times') else 'ok'
+    msg_type = 'err' if msg_code in ('invalid', 'invalid_times', 'image_too_big', 'image_invalid', 'image_save_fail') else 'ok'
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -9276,6 +9872,10 @@ def admin_popup():
         .pm-msg { background: #e8f4ea; color: #1e6b33; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; text-align: center; }
         .pm-add { background: #fffaf0; border: 1px solid #ffe0b2; border-radius: 12px; padding: 14px; margin-bottom: 18px; }
         .pm-add-head { font-size: 15px; font-weight: 700; color: #b45309; margin-bottom: 6px; }
+        .pm-2027 { background: #f5f9ff; border: 1px solid #d4e4ff; border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+        .pm-2027 .pm-add-head { color: #1a3b8c; }
+        .pm-2027-tip { font-size: 12.5px; color: #5b6b86; line-height: 1.65; margin-bottom: 8px; }
+        .pm-2027-preview { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 8px; object-fit: contain; background: #fff; border: 1px solid #e3ecfb; }
         .pm-list-title { font-size: 15px; color: #333; font-weight: 700; margin: 4px 0 10px; }
         .pm-empty { background: #f5f5f5; color: #777; border-radius: 10px; padding: 18px; text-align: center; font-size: 14px; margin-bottom: 10px; }
         .pm-item { border: 1px solid #e5e9f2; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fbfcff; }
@@ -9315,6 +9915,8 @@ def admin_popup():
             width: 100%;
             box-sizing: border-box;
         }
+        .pm-form input[type="checkbox"] { width: auto; padding: 0; }
+        .pm-form label.pm-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
         .pm-form input:focus, .pm-form textarea:focus { border-color: #1a3b8c; box-shadow: 0 0 0 2px rgba(26,59,140,0.12); }
         details.pm-edit summary {
             cursor: pointer;
@@ -9347,11 +9949,28 @@ def admin_popup():
                 这里的弹窗会在首页「更新提示」等其他弹窗全部关闭之后，按下面的顺序依次弹出；每条弹窗可单独设置显示次数（-1 表示无限次，1~100 次，不能为 0），修改标题、内容或次数后会重新弹出。所有弹窗内容最多 10000 字。
             </div>
 
+            <div class="pm-2027">
+                <div class="pm-add-head">2027 网站开放范围提示</div>
+                <div class="pm-2027-tip">2027-01-01 00:00 后自动弹出。可上传一张图片作为提示弹窗的插图（保存到 static/benditupian，单张最大 1MB，显示时不可放大）；不上传则显示默认图案。</div>
+                {% if notice_2027_image %}
+                <img src="{{ notice_2027_image }}" alt="" class="pm-2027-preview no-zoom" onerror="this.style.display='none'">
+                {% endif %}
+                <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="act" value="notice_image">
+                    <label>提示图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
+                    {% if notice_2027_image %}
+                    <label class="pm-check"><input type="checkbox" name="remove_image" value="1"> 删除当前图片</label>
+                    {% endif %}
+                    <div><button type="submit" class="pm-btn small">保存 2027 提示图片</button></div>
+                </form>
+            </div>
+
             <div class="pm-add">
                 <div class="pm-add-head">＋ 新增弹窗</div>
-                <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}">
+                <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}" enctype="multipart/form-data">
                     <input type="hidden" name="act" value="add">
                     <label>弹窗标题（可选，留空显示“提示”）<input type="text" name="title" maxlength="60" placeholder="例如：期末考试安排"></label>
+                    <label>弹窗图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
                     <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="1" required></label>
                     <label>弹窗内容（支持换行，最多 10000 字，超出部分会被自动截断）<textarea name="content" rows="5" maxlength="10000" required placeholder="写入要弹出的内容…"></textarea></label>
                     <div><button type="submit" class="pm-btn">保存并添加</button></div>
@@ -9369,6 +9988,9 @@ def admin_popup():
                     <span>{{ e.time }}{% if e.author %} · {{ e.author }}{% endif %} · 显示 {% if e.get('times', 1) == -1 %}无限次{% else %}{{ e.get('times', 1) }} 次{% endif %}</span>
                 </div>
                 <div class="pm-content">{{ e.content }}</div>
+                {% if e.get('image') %}
+                <img src="{{ e.image }}" alt="" class="no-zoom" style="max-width:180px;max-height:110px;border-radius:8px;margin-top:6px;display:block;object-fit:contain;background:#f1f4fa;" onerror="this.style.display='none'">
+                {% endif %}
                 <div class="pm-actions">
                     <form class="pm-inline" method="post" action="{{ url_for('admin_popup_action') }}">
                         <input type="hidden" name="act" value="move">
@@ -9384,10 +10006,15 @@ def admin_popup():
                     </form>
                     <details class="pm-edit">
                         <summary>编辑</summary>
-                        <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}">
+                        <form class="pm-form" method="post" action="{{ url_for('admin_popup_action') }}" enctype="multipart/form-data">
                             <input type="hidden" name="act" value="edit">
                             <input type="hidden" name="id" value="{{ e.id }}">
                             <label>弹窗标题（可选）<input type="text" name="title" maxlength="60" value="{{ e.title }}"></label>
+                            <label>弹窗图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
+                            {% if e.get('image') %}
+                            <label class="pm-check"><input type="checkbox" name="remove_image" value="1"> 删除当前图片</label>
+                            <img src="{{ e.image }}" alt="" class="no-zoom" style="max-width:160px;max-height:100px;border-radius:8px;display:block;object-fit:contain;background:#f1f4fa;" onerror="this.style.display='none'">
+                            {% endif %}
                             <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="{{ e.get('times', 1) }}" required></label>
                             <label>弹窗内容（支持换行，最多 10000 字）<textarea name="content" rows="5" maxlength="10000" required>{{ e.content }}</textarea></label>
                             <div><button type="submit" class="pm-btn small">保存修改</button></div>
@@ -9405,16 +10032,17 @@ def admin_popup():
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, admin_popups=admin_popups, msg_text=msg_text, msg_type=msg_type, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, admin_popups=admin_popups, notice_2027_image=notice_2027_image, msg_text=msg_text, msg_type=msg_type, dark_mode_css=dark_mode_css)
 
 
 @app.route('/admin/popup/action', methods=['POST'])
 @check_admin_access
 @login_required
+@require_admin_pass
 def admin_popup_action():
     if not can_access_admin():
         return redirect(url_for('home'))
-    global next_admin_popup_id
+    global next_admin_popup_id, notice_2027_image
     act = (request.form.get('act') or '').strip()
     author = session.get('login_name', '')
     msg = 'invalid'
@@ -9422,18 +10050,40 @@ def admin_popup_action():
         pid = int(request.form.get('id', '0'))
     except (TypeError, ValueError):
         pid = 0
+    if act == 'notice_image':
+        new_img, img_err = save_benditupian_image(request.files.get('image_file'))
+        if img_err:
+            msg = img_err
+        elif new_img:
+            old_img = notice_2027_image
+            notice_2027_image = new_img
+            append_state_event('notice_2027_cfg', image=new_img)
+            remove_benditupian_image(old_img)
+            msg = 'notice_img_saved'
+        elif request.form.get('remove_image'):
+            old_img = notice_2027_image
+            notice_2027_image = ''
+            append_state_event('notice_2027_cfg', image='')
+            remove_benditupian_image(old_img)
+            msg = 'notice_img_saved'
+        else:
+            msg = 'image_invalid'
+        return redirect(url_for('admin_popup', msg=msg))
     if act == 'add':
         title = clamp_popup_title(request.form.get('title'))
         content = clamp_popup_content((request.form.get('content') or '').strip())
+        new_img, img_err = save_benditupian_image(request.files.get('image_file'))
         times = parse_admin_popup_times(request.form.get('times'), default=1)
-        if content:
+        if img_err:
+            msg = img_err
+        elif content:
             if times is None:
                 msg = 'invalid_times'
             else:
                 new_id = next_admin_popup_id
                 next_admin_popup_id += 1
                 entry = {
-                    'id': new_id, 'title': title, 'content': content, 'times': times,
+                    'id': new_id, 'title': title, 'content': content, 'image': new_img, 'times': times,
                     'time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
                     'author': author,
                 }
@@ -9444,23 +10094,39 @@ def admin_popup_action():
         target = next((x for x in admin_popups if x.get('id') == pid), None)
         title = clamp_popup_title(request.form.get('title'))
         content = clamp_popup_content((request.form.get('content') or '').strip())
+        new_img, img_err = save_benditupian_image(request.files.get('image_file'))
         times = parse_admin_popup_times(request.form.get('times'), default=1)
-        if target is not None and content:
+        if img_err:
+            msg = img_err
+        elif target is not None and content:
             if times is None:
                 msg = 'invalid_times'
             else:
+                old_img = target.get('image', '')
+                if new_img:
+                    image = new_img
+                elif request.form.get('remove_image'):
+                    image = ''
+                else:
+                    image = clamp_popup_image(old_img)
                 target['title'] = title
                 target['content'] = content
+                target['image'] = image
                 target['times'] = times
                 target['time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 target['author'] = author
-                append_state_event('popup_edit', id=pid, title=title, content=content, times=times,
+                append_state_event('popup_edit', id=pid, title=title, content=content, image=image, times=times,
                                    time=target['time'], author=author)
+                if image != old_img:
+                    remove_benditupian_image(old_img)
                 msg = 'edited'
     elif act == 'del':
         if pid:
+            target = next((x for x in admin_popups if x.get('id') == pid), None)
+            old_img = target.get('image', '') if target else ''
             admin_popups[:] = [x for x in admin_popups if x.get('id') != pid]
             append_state_event('popup_del', id=pid)
+            remove_benditupian_image(old_img)
             msg = 'deleted'
     elif act == 'move':
         direction = (request.form.get('dir') or '').strip()
@@ -9843,6 +10509,7 @@ def admin():
     if not can_access_admin():
         return render_no_perm()
     can_manage_perm = is_super_admin()
+    show_op_pass = is_admin_pass_owner()
     dark_mode = get_user_dark_mode(kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
     return render_template_string('''
@@ -9949,14 +10616,232 @@ def admin():
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_password') }}'">密码管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ban') }}'">封禁管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_popup') }}'">弹窗管理</button>
+        <button class="admin-btn" onclick="location.href='{{ url_for('admin_access_log') }}'">访问日志</button>
         {% if can_manage_perm %}
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_op') }}'">权限管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ip') }}'">IP管理</button>
+        {% if show_op_pass %}
+        <button class="admin-btn" onclick="location.href='{{ url_for('admin_op_pass') }}'">操作口令</button>
+        {% endif %}
         {% endif %}
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, can_manage_perm=can_manage_perm, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, can_manage_perm=can_manage_perm, show_op_pass=show_op_pass, dark_mode_css=dark_mode_css)
+
+@app.route('/admin/access_log')
+@login_required
+def admin_access_log():
+    if not can_access_admin():
+        return render_no_perm()
+    kaohao = session.get('login_kaohao', '')
+    dark_mode = get_user_dark_mode(kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'access.log')
+    raw_lines = []
+    try:
+        with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+            raw_lines = [ln.rstrip('\r\n') for ln in f if ln.strip()]
+        # 只保留日志记录行（排除异常堆栈等续行），再取最新 500 条
+        _log_records = [ln for ln in raw_lines if re.match(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', ln)]
+        if _log_records:
+            raw_lines = _log_records
+    except Exception:
+        raw_lines = []
+    total = len(raw_lines)
+    latest = list(reversed(raw_lines[-500:]))
+    rows = ''.join('<div class="al-line">%s</div>' % html_escape(ln) for ln in latest)
+    if not rows:
+        rows = '<div class="al-empty">暂无访问日志</div>'
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>访问日志 - 每周新闻</title>
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 70px 14px 40px;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .back-arrow {
+            position: absolute; top: 20px; left: 20px; font-size: 28px; color: #1a3b8c;
+            cursor: pointer; padding: 6px 12px; border-radius: 8px; text-decoration: none;
+        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .al-wrap { max-width: 980px; margin: 0 auto; }
+        .al-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .al-title { font-size: 24px; font-weight: 700; color: #1a3b8c; margin: 0; }
+        .al-refresh {
+            padding: 8px 16px; border-radius: 10px; background: #1a3b8c; color: #fff;
+            text-decoration: none; font-size: 14px; font-weight: 600;
+        }
+        .al-note { font-size: 13px; color: #6b778c; margin-bottom: 12px; line-height: 1.6; }
+        .al-card {
+            background: #fff; border-radius: 14px; padding: 14px;
+            box-shadow: 0 8px 26px rgba(26,59,140,0.10);
+        }
+        .al-line {
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 12.5px;
+            line-height: 1.65;
+            color: #24324a;
+            padding: 6px 8px;
+            border-bottom: 1px solid #eef2f8;
+            word-break: break-all;
+            white-space: pre-wrap;
+            user-select: text;
+        }
+        .al-line:nth-child(odd) { background: #f8faff; }
+        .al-empty { text-align: center; color: #8a94a6; padding: 24px 10px; font-size: 14px; }
+        @media (max-width: 520px) {
+            body { padding: 64px 10px 30px; }
+            .back-arrow { font-size: 24px; top: 12px; left: 10px; }
+            .al-title { font-size: 20px; }
+            .al-line { font-size: 11.5px; padding: 5px 6px; }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('admin') }}" class="back-arrow">←</a>
+    <div class="al-wrap">
+        <div class="al-head">
+            <h1 class="al-title">访问日志</h1>
+            <a class="al-refresh" href="{{ url_for('admin_access_log') }}">刷新</a>
+        </div>
+        <div class="al-note">共 {{ total }} 条，显示最新 {{ shown }} 条（最新在最上面）。</div>
+        <div class="al-card">{{ rows|safe }}</div>
+    </div>
+</body>
+</html>
+''', dark_mode_css=dark_mode_css, rows=rows, total=total, shown=len(latest))
+
+
+@app.route('/admin/op_pass', methods=['GET', 'POST'])
+@login_required
+def admin_op_pass():
+    if not is_super_admin():
+        return render_no_perm()
+    if not is_admin_pass_owner():
+        return render_modal('无权访问', '仅站长 IP 可以查看或管理管理员操作口令。', color='#e74c3c',
+                            back_url=url_for('admin'))
+    global admin_pass_enabled, admin_pass_value
+    msg = ''
+    err = ''
+    if request.method == 'POST':
+        act = (request.form.get('act') or '').strip()
+        if act == 'update':
+            new_pass = (request.form.get('new_pass') or '').strip()
+            if new_pass:
+                admin_pass_value = new_pass
+                append_state_event('admin_pass_cfg', enabled=admin_pass_enabled, value=admin_pass_value)
+                msg = '操作口令已修改'
+            else:
+                err = '新口令不能为空'
+        elif act == 'enable':
+            admin_pass_enabled = True
+            append_state_event('admin_pass_cfg', enabled=True, value=admin_pass_value)
+            msg = '操作口令已开启'
+        elif act == 'disable':
+            admin_pass_enabled = False
+            append_state_event('admin_pass_cfg', enabled=False, value=admin_pass_value)
+            msg = '操作口令已关闭'
+    kaohao = session.get('login_kaohao', '')
+    dark_mode = get_user_dark_mode(kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>操作口令管理 - 每周新闻</title>
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh; margin: 0; padding: 70px 14px 40px;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%; animation: gradientBG 10s ease infinite;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .back-arrow {
+            position: absolute; top: 20px; left: 20px; font-size: 28px; color: #1a3b8c;
+            cursor: pointer; padding: 6px 12px; border-radius: 8px; text-decoration: none;
+        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .op-wrap { max-width: 560px; margin: 0 auto; }
+        .op-title { font-size: 26px; font-weight: 700; color: #1a3b8c; text-align: center; margin: 0 0 6px; }
+        .op-sub { text-align: center; font-size: 13px; color: #6b778c; line-height: 1.7; margin-bottom: 16px; }
+        .op-card { background: #fff; border-radius: 16px; padding: 20px 18px; box-shadow: 0 10px 30px rgba(26,59,140,0.10); margin-bottom: 14px; }
+        .op-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+        .op-label { font-size: 14px; color: #55617a; }
+        .op-value { font-size: 15px; font-weight: 700; color: #1a3b8c; }
+        .op-value.off { color: #e74c3c; }
+        .op-code { font-family: Consolas, "Courier New", monospace; background: #f1f5ff; border-radius: 8px; padding: 4px 10px; color: #1a3b8c; word-break: break-all; }
+        .op-form { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .op-input { flex: 1; min-width: 180px; height: 44px; border: 1px solid #cfd8e8; border-radius: 10px; padding: 0 12px; font-size: 15px; outline: none; }
+        .op-input:focus { border-color: #1a3b8c; box-shadow: 0 0 0 2px rgba(26,59,140,0.12); }
+        .op-btn { height: 44px; padding: 0 18px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; background: #1a3b8c; color: #fff; }
+        .op-btn.danger { background: #e74c3c; }
+        .op-btn.ok { background: #1f9d55; }
+        .op-tip { font-size: 12.5px; color: #7a869a; line-height: 1.7; margin-top: 10px; }
+        @media (max-width: 520px) { body { padding: 64px 10px 30px; } .back-arrow { font-size: 24px; top: 12px; left: 10px; } .op-title { font-size: 22px; } }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('admin') }}" class="back-arrow">←</a>
+    <div class="op-wrap">
+        <h1 class="op-title">管理员操作口令</h1>
+        <div class="op-sub">仅站长 IP 可管理。开启后，其他 IP 登录管理员账号每次执行管理员操作都需要输入口令。</div>
+        {% if msg %}<div data-ui-toast="ok" hidden>{{ msg }}</div>{% endif %}
+        {% if err %}<div data-ui-toast="err" hidden>{{ err }}</div>{% endif %}
+        <div class="op-card">
+            <div class="op-row">
+                <span class="op-label">当前状态</span>
+                <span class="op-value {% if not enabled %}off{% endif %}">{{ '已开启' if enabled else '已关闭' }}</span>
+            </div>
+            <div class="op-row">
+                <span class="op-label">当前口令</span>
+                <span class="op-code">{{ value }}</span>
+            </div>
+            <form class="op-form" method="post" action="{{ url_for('admin_op_pass') }}">
+                <input type="hidden" name="act" value="update">
+                <input class="op-input" type="text" name="new_pass" maxlength="100" placeholder="输入新的操作口令" autocomplete="off" required>
+                <button class="op-btn" type="submit">修改口令</button>
+            </form>
+        </div>
+        <div class="op-card">
+            {% if enabled %}
+            <form method="post" action="{{ url_for('admin_op_pass') }}" data-confirm="确定要关闭管理员操作口令吗？关闭后其他 IP 执行管理员操作将不再需要输入口令。">
+                <input type="hidden" name="act" value="disable">
+                <button class="op-btn danger" type="submit" style="width:100%;">关闭操作口令</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('admin_op_pass') }}">
+                <input type="hidden" name="act" value="enable">
+                <button class="op-btn ok" type="submit" style="width:100%;">开启操作口令</button>
+            </form>
+            {% endif %}
+            <div class="op-tip">默认开启（默认口令 123456）。关闭后，其他 IP 的管理员账号无需口令即可执行管理员操作；站长 IP 始终无需输入口令。</div>
+        </div>
+    </div>
+</body>
+</html>
+''', dark_mode_css=dark_mode_css, enabled=admin_pass_enabled, value=admin_pass_value, msg=msg, err=err)
+
 
 @app.route('/admin/ip')
 @login_required
@@ -10147,6 +11032,7 @@ def admin_ip():
 
 @app.route('/admin/unban_ip/<ip>')
 @login_required
+@require_admin_pass
 def admin_unban_ip(ip):
     if not is_super_admin():
         return render_no_perm()
@@ -10155,6 +11041,7 @@ def admin_unban_ip(ip):
 
 @app.route('/admin/add_ip', methods=['POST'])
 @login_required
+@require_admin_pass
 def admin_add_ip():
     if not is_super_admin():
         return render_no_perm()
@@ -10540,6 +11427,7 @@ def admin_op():
 
 @app.route('/do_set_perm', methods=['POST'])
 @login_required
+@require_admin_pass
 def do_set_perm():
     if not is_super_admin():
         return render_no_perm()
@@ -11134,6 +12022,55 @@ def admin_password():
                 input.value = '';
             }
         }
+        function askAdminPass() {
+            return new Promise(function (resolve) {
+                var mask = document.createElement('div');
+                mask.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.4);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+                var card = document.createElement('div');
+                card.style.cssText = 'background:#fff;border-radius:16px;padding:22px 20px;max-width:360px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,0.25);';
+                card.innerHTML = '<div style="font-size:18px;font-weight:700;color:#1a3b8c;text-align:center;margin-bottom:6px;">🔒 管理员操作验证</div>'
+                    + '<div style="font-size:13px;color:#7a869a;text-align:center;margin-bottom:14px;">当前 IP 执行管理员操作需要输入操作口令</div>'
+                    + '<input type="password" id="apModalInput" placeholder="请输入操作口令" autocomplete="off" style="width:100%;box-sizing:border-box;height:42px;border:1px solid #cfd8e8;border-radius:10px;padding:0 12px;font-size:15px;outline:none;">'
+                    + '<div style="display:flex;gap:10px;margin-top:14px;">'
+                    + '<button type="button" id="apModalCancel" style="flex:1;height:40px;border-radius:10px;border:none;background:#eef2ff;color:#1a3b8c;font-size:15px;cursor:pointer;">取消</button>'
+                    + '<button type="button" id="apModalOk" style="flex:1;height:40px;border-radius:10px;border:none;background:#1a3b8c;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">确认</button>'
+                    + '</div>';
+                mask.appendChild(card);
+                document.body.appendChild(mask);
+                var input = card.querySelector('#apModalInput');
+                input.focus();
+                function finish(v) {
+                    if (mask.parentNode) { mask.parentNode.removeChild(mask); }
+                    resolve(v);
+                }
+                card.querySelector('#apModalCancel').onclick = function () { finish(null); };
+                card.querySelector('#apModalOk').onclick = function () { finish(input.value.trim() || ''); };
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') { finish(input.value.trim() || ''); }
+                });
+            });
+        }
+        function postWithAdminPass(url, params) {
+            function send(extra) {
+                var body = new URLSearchParams(params || {});
+                if (extra) { body.set('admin_pass', extra); }
+                return fetch(url, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: body.toString()
+                }).then(function (r) { return r.json(); });
+            }
+            return send('').then(function (data) {
+                if (data && data.need_admin_pass) {
+                    return askAdminPass().then(function (pass) {
+                        if (pass === null) { return {success: false, message: '已取消'}; }
+                        if (!pass) { return {success: false, message: '请输入管理员口令'}; }
+                        return send(pass);
+                    });
+                }
+                return data;
+            });
+        }
         function viewPassword() {
             const input = document.getElementById('viewUserId');
             const result = document.getElementById('pwdResult');
@@ -11143,14 +12080,7 @@ def admin_password():
                 result.textContent = '⚠️ 请输入 1 到 ' + maxUserId + ' 之间的数字！';
                 return;
             }
-            fetch('/get_user_password', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: 'user_id=' + num
-            })
-            .then(response => response.json())
+            postWithAdminPass('/get_user_password', {user_id: num})
             .then(data => {
                 if (data.success) {
                     result.className = 'pwd-result success';
@@ -11167,13 +12097,7 @@ def admin_password():
         }
         function viewAllPassword() {
             const result = document.getElementById('pwdResult');
-            fetch('/get_all_user_passwords', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                }
-            })
-            .then(response => response.json())
+            postWithAdminPass('/get_all_user_passwords', {})
             .then(data => {
                 if (data.success) {
                     let html = '✅ 已注册用户密码列表：<br><br>';
@@ -11213,6 +12137,7 @@ def admin_password():
 
 @app.route('/get_all_user_passwords', methods=['POST'])
 @login_required
+@require_admin_pass
 def get_all_user_passwords():
     kaohao = session.get('login_kaohao', '')
     if not can_access_admin():
@@ -11229,13 +12154,13 @@ def get_all_user_passwords():
         students.append({
             'id': idx,
             'name': user['name'],
-            'password': password
+            'password': ('（管理员密码不予显示）' if admin_key(user['kaohao']) else password)
         })
     teachers = []
     for name, password in teacher_passwords.items():
         teachers.append({
             'name': name,
-            'password': password
+            'password': ('（管理员密码不予显示）' if admin_key('teacher_' + name) else password)
         })
     return jsonify({
         'success': True,
@@ -11245,6 +12170,7 @@ def get_all_user_passwords():
 
 @app.route('/get_user_password', methods=['POST'])
 @login_required
+@require_admin_pass
 def get_user_password():
     kaohao = session.get('login_kaohao', '')
     if not can_access_admin():
@@ -11263,6 +12189,8 @@ def get_user_password():
     password = user.get('password', '')
     if password == '':
         password = '（未设置密码）'
+    if admin_key(user['kaohao']):
+        password = '（管理员密码不予显示）'
     return jsonify({
         'success': True,
         'name': user['name'],
@@ -11271,6 +12199,7 @@ def get_user_password():
 
 @app.route('/do_ban', methods=['POST'])
 @login_required
+@require_admin_pass
 def do_ban():
     if not can_access_admin():
         return render_no_perm()
@@ -11294,6 +12223,7 @@ def do_ban():
 
 @app.route('/do_unban', methods=['POST'])
 @login_required
+@require_admin_pass
 def do_unban():
     if not can_access_admin():
         return render_no_perm()
@@ -11311,6 +12241,7 @@ def do_unban():
 
 @app.route('/do_reset_pwd', methods=['POST'])
 @login_required
+@require_admin_pass
 def do_reset_pwd():
     if not can_access_admin():
         return render_no_perm()
@@ -11500,6 +12431,10 @@ def do_reset_pwd():
 def request_too_large(e):
     if request.path.startswith('/do_upload'):
         return redirect(url_for('upload_page', toast='err'))
+    if request.path == '/admin/popup/action':
+        return redirect(url_for('admin_popup', msg='image_too_big'))
+    if request.path == '/update_log/action':
+        return redirect(url_for('changelog', msg='image_too_big'))
     return render_modal('请求过大', '上传内容超过大小限制。', color='#e74c3c', back_url='/')
 
 @app.errorhandler(404)
