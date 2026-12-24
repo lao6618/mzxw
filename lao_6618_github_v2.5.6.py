@@ -611,6 +611,451 @@ def _build_android_update_html(current_ver):
     )
 
 
+# ====================== 全站新版 / 旧版视觉切换 ======================
+# 个人中心可选择「新版」或「旧版」：新版注入下面这套统一皮肤；旧版保持原有页面样式。
+_NEW_UI_STYLE = '''
+<style id="mzxw-new-ui">
+[data-ui="new"] body {
+    background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%) !important;
+    background-size: auto !important;
+    animation: none !important;
+}
+[data-ui="new"][data-theme="dark"] body {
+    background: linear-gradient(135deg, #0f172a 0%, #16213c 55%, #1a2746 100%) !important;
+}
+[data-ui="new"] .navbar-custom, [data-ui="new"] .footer-custom {
+    background: rgba(255,255,255,0.76) !important;
+    color: #64748b !important;
+    border-color: rgba(26,59,140,0.08) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+[data-ui="new"] .navbar-custom a { color: #46577d !important; background: rgba(255,255,255,.8) !important; border-radius: 11px !important; }
+[data-ui="new"] .navbar-custom a:hover { background: #eaf0ff !important; color: #1a3b8c !important; }
+[data-ui="new"] .footer-custom a { color: #64748b !important; }
+[data-ui="new"] .back-arrow {
+    color: #46577d !important;
+    background: rgba(255,255,255,.86) !important;
+    border: 1px solid rgba(26,59,140,.10) !important;
+    border-radius: 999px !important;
+    padding: 7px 14px !important;
+    box-shadow: 0 4px 14px rgba(26,59,140,.07) !important;
+    font-size: 15px !important;
+}
+[data-ui="new"] .back-arrow:active { background: #eaf0ff !important; }
+
+/* 卡片统一圆角与柔和阴影 */
+[data-ui="new"] .main-card, [data-ui="new"] .login-card, [data-ui="new"] .reg-card,
+[data-ui="new"] .pwd-card, [data-ui="new"] .settings-card, [data-ui="new"] .feedback-card,
+[data-ui="new"] .container-box, [data-ui="new"] .admin-card, [data-ui="new"] .filter-section,
+[data-ui="new"] .card-item, [data-ui="new"] .pc-card, [data-ui="new"] .cl-card,
+[data-ui="new"] .pm-card, [data-ui="new"] .upload-card, [data-ui="new"] .ban-card,
+[data-ui="new"] .info-card, [data-ui="new"] .card-box, [data-ui="new"] .panel {
+    background: rgba(255,255,255,0.96) !important;
+    border: 1px solid rgba(26,59,140,0.08) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 12px 36px rgba(26,59,140,0.08) !important;
+}
+[data-ui="new"][data-theme="dark"] .main-card, [data-ui="new"][data-theme="dark"] .login-card,
+[data-ui="new"][data-theme="dark"] .reg-card, [data-ui="new"][data-theme="dark"] .pwd-card,
+[data-ui="new"][data-theme="dark"] .settings-card, [data-ui="new"][data-theme="dark"] .feedback-card,
+[data-ui="new"][data-theme="dark"] .container-box, [data-ui="new"][data-theme="dark"] .admin-card,
+[data-ui="new"][data-theme="dark"] .filter-section, [data-ui="new"][data-theme="dark"] .card-item,
+[data-ui="new"][data-theme="dark"] .pc-card, [data-ui="new"][data-theme="dark"] .cl-card,
+[data-ui="new"][data-theme="dark"] .pm-card, [data-ui="new"][data-theme="dark"] .upload-card,
+[data-ui="new"][data-theme="dark"] .ban-card, [data-ui="new"][data-theme="dark"] .info-card,
+[data-ui="new"][data-theme="dark"] .card-box, [data-ui="new"][data-theme="dark"] .panel {
+    background: rgba(27,36,58,0.96) !important;
+    border-color: rgba(255,255,255,0.08) !important;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.42) !important;
+    color: #e2e8f0 !important;
+}
+[data-ui="new"][data-theme="dark"] .navbar-custom, [data-ui="new"][data-theme="dark"] .footer-custom {
+    background: rgba(27,36,58,0.86) !important;
+    color: #94a3b8 !important;
+}
+[data-ui="new"][data-theme="dark"] .navbar-custom a {
+    color: #cbd5e1 !important;
+    background: rgba(255,255,255,0.06) !important;
+}
+[data-ui="new"][data-theme="dark"] .back-arrow {
+    background: rgba(35,46,72,0.9) !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(255,255,255,0.08) !important;
+}
+
+/* 标题 */
+[data-ui="new"] .main-card .main-title, [data-ui="new"] .login-card > .login-title,
+[data-ui="new"] .reg-title, [data-ui="new"] .pwd-title, [data-ui="new"] .settings-title,
+[data-ui="new"] .feedback-title, [data-ui="new"] .page-title, [data-ui="new"] .admin-title,
+[data-ui="new"] .news-title, [data-ui="new"] .section-title, [data-ui="new"] .pc-title,
+[data-ui="new"] .cl-title, [data-ui="new"] .pm-title, [data-ui="new"] .user-name {
+    color: #172f66 !important;
+    font-weight: 800 !important;
+    letter-spacing: .3px !important;
+}
+[data-ui="new"] .more-hero .page-title { color: #fff !important; }
+[data-ui="new"][data-theme="dark"] .main-card .main-title,
+[data-ui="new"][data-theme="dark"] .login-card > .login-title,
+[data-ui="new"][data-theme="dark"] .reg-title, [data-ui="new"][data-theme="dark"] .pwd-title,
+[data-ui="new"][data-theme="dark"] .settings-title, [data-ui="new"][data-theme="dark"] .feedback-title,
+[data-ui="new"][data-theme="dark"] .page-title, [data-ui="new"][data-theme="dark"] .admin-title,
+[data-ui="new"][data-theme="dark"] .news-title, [data-ui="new"][data-theme="dark"] .section-title,
+[data-ui="new"][data-theme="dark"] .pc-title, [data-ui="new"][data-theme="dark"] .cl-title,
+[data-ui="new"][data-theme="dark"] .pm-title, [data-ui="new"][data-theme="dark"] .user-name {
+    color: #eef2ff !important;
+}
+
+/* 表单控件 */
+[data-ui="new"] .form-control, [data-ui="new"] .pwd-input, [data-ui="new"] .captcha-input,
+[data-ui="new"] input[type="text"], [data-ui="new"] input[type="password"],
+[data-ui="new"] input[type="number"], [data-ui="new"] select, [data-ui="new"] textarea {
+    border-radius: 12px !important;
+    background: #f8faff !important;
+    border: 1px solid #dce5f5 !important;
+    color: #1e293b !important;
+    padding: 10px 14px;
+    box-shadow: none !important;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s;
+}
+[data-ui="new"] .form-control:focus, [data-ui="new"] input:focus,
+[data-ui="new"] select:focus, [data-ui="new"] textarea:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.14) !important;
+    background: #fff !important;
+}
+[data-ui="new"][data-theme="dark"] .form-control,
+[data-ui="new"][data-theme="dark"] .pwd-input,
+[data-ui="new"][data-theme="dark"] .captcha-input,
+[data-ui="new"][data-theme="dark"] input[type="text"],
+[data-ui="new"][data-theme="dark"] input[type="password"],
+[data-ui="new"][data-theme="dark"] input[type="number"],
+[data-ui="new"][data-theme="dark"] select,
+[data-ui="new"][data-theme="dark"] textarea {
+    background: rgba(255,255,255,0.06) !important;
+    border-color: rgba(255,255,255,0.13) !important;
+    color: #e8ecf6 !important;
+}
+[data-ui="new"][data-theme="dark"] .form-control:focus,
+[data-ui="new"][data-theme="dark"] input:focus,
+[data-ui="new"][data-theme="dark"] select:focus,
+[data-ui="new"][data-theme="dark"] textarea:focus {
+    background: rgba(255,255,255,0.09) !important;
+    border-color: #60a5fa !important;
+}
+
+/* 主按钮 */
+[data-ui="new"] .btn, [data-ui="new"] .btn-primary, [data-ui="new"] .btn-custom,
+[data-ui="new"] .btn-submit, [data-ui="new"] .admin-btn,
+[data-ui="new"] .game-btn, [data-ui="new"] .news-btn, [data-ui="new"] .xian-btn,
+[data-ui="new"] .operate-btn, [data-ui="new"] .btn-download, [data-ui="new"] .btn-confirm,
+[data-ui="new"] .pm-btn, [data-ui="new"] .cl-btn, [data-ui="new"] input[type="submit"] {
+    background: linear-gradient(125deg, #1e3a8a, #2455c4 55%, #3b82f6) !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 13px !important;
+    box-shadow: 0 8px 20px rgba(37,99,235,0.22) !important;
+    font-weight: 700 !important;
+    cursor: pointer;
+}
+[data-ui="new"] .btn:hover, [data-ui="new"] .btn-primary:hover,
+[data-ui="new"] .btn-custom:hover, [data-ui="new"] .btn-submit:hover,
+[data-ui="new"] .admin-btn:hover,
+[data-ui="new"] .pm-btn:hover, [data-ui="new"] .cl-btn:hover {
+    box-shadow: 0 12px 28px rgba(37,99,235,0.32) !important;
+    transform: translateY(-1px);
+}
+[data-ui="new"] .btn-danger, [data-ui="new"] .btn-outline-danger, [data-ui="new"] .btn-logout {
+    background: #fff2f2 !important;
+    color: #c2414b !important;
+    border: 1px solid rgba(231,76,60,0.22) !important;
+    box-shadow: none !important;
+}
+[data-ui="new"] .btn-secondary, [data-ui="new"] .btn-outline-secondary, [data-ui="new"] .btn-light,
+[data-ui="new"] .btn-warning {
+    background: #eef2fa !important;
+    color: #64748b !important;
+    border: 1px solid rgba(26,59,140,0.08) !important;
+    box-shadow: none !important;
+}
+[data-ui="new"][data-theme="dark"] .btn-danger,
+[data-ui="new"][data-theme="dark"] .btn-outline-danger,
+[data-ui="new"][data-theme="dark"] .btn-logout,
+[data-ui="new"][data-theme="dark"] .btn-secondary,
+[data-ui="new"][data-theme="dark"] .btn-outline-secondary,
+[data-ui="new"][data-theme="dark"] .btn-light,
+[data-ui="new"][data-theme="dark"] .btn-warning {
+    background: rgba(255,255,255,0.08) !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(255,255,255,0.1) !important;
+}
+
+/* 细节 */
+[data-ui="new"] .card-item { transition: transform .18s, box-shadow .18s; }
+[data-ui="new"] .card-item:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(26,59,140,0.13) !important; }
+[data-ui="new"] .badge, [data-ui="new"] .pc-tag, [data-ui="new"] .perm-badge {
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+}
+[data-ui="new"] hr { border-color: rgba(26,59,140,0.09) !important; }
+[data-ui="new"] table { border-color: rgba(26,59,140,0.09) !important; }
+[data-ui="new"] .table th { background: #eef4ff !important; color: #46577d !important; border-color: rgba(26,59,140,0.09) !important; }
+[data-ui="new"][data-theme="dark"] .table th { background: rgba(255,255,255,0.06) !important; color: #cbd5e1 !important; }
+[data-ui="new"] .table td, [data-ui="new"] .table th { border-color: rgba(26,59,140,0.08) !important; }
+[data-ui="new"][data-theme="dark"] .table td { color: #cbd5e1 !important; border-color: rgba(255,255,255,0.07) !important; }
+</style>
+'''
+
+# 旧版模式下，让已重做的几个页面恢复接近旧版的观感
+_OLD_UI_COMPAT = '''
+<style id="mzxw-old-compat">
+[data-ui="old"] body {
+    background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8) !important;
+    background-size: 400% 400% !important;
+    animation: gradientBG 10s ease infinite !important;
+}
+[data-ui="old"][data-theme="dark"] body {
+    background: linear-gradient(-45deg, #1a1a2e, #16213e, #0f3460, #1a1a2e) !important;
+}
+[data-ui="old"] .home-topbar, [data-ui="old"] .home-footer {
+    background: #333 !important;
+    color: #aaa !important;
+    border-color: #444 !important;
+    backdrop-filter: none !important;
+    padding: 12px 20px !important;
+}
+[data-ui="old"] .home-footer { font-size: 14px !important; padding: 15px 20px !important; }
+/* 侧边栏折叠时给左上角悬浮按钮留出空间，避免压住品牌图标 */
+html[data-ui="old"].sidebar-collapsed .home-topbar { padding-left: 68px !important; }
+[data-ui="old"] .home-topbar .home-brand {
+    padding: 0 !important;
+    font-weight: 600 !important;
+    font-size: 16px !important;
+}
+[data-ui="old"] .home-topbar .home-brand img { width: 28px !important; height: 28px !important; }
+[data-ui="old"] .home-topbar a {
+    color: #fff !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 15px !important;
+    font-weight: 400 !important;
+    padding: 8px 16px !important;
+}
+[data-ui="old"] .home-footer a {
+    color: #aaa !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    padding: 0 !important;
+}
+[data-ui="old"] .home-footer a:hover { color: #fff !important; }
+[data-ui="old"] .home-hero {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+[data-ui="old"] .home-hero::before, [data-ui="old"] .home-hero::after { display: none !important; }
+[data-ui="old"] .home-hero-eyebrow, [data-ui="old"] .home-hero-sub { display: none !important; }
+[data-ui="old"] .welcome-text {
+    color: #1a3b8c !important;
+    text-align: center !important;
+    font-size: 30px !important;
+}
+[data-ui="old"] .home-grid { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 16px !important; }
+[data-ui="old"] .home-tile {
+    max-width: 320px !important;
+    min-height: 56px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 12px 20px !important;
+    border-radius: 16px !important;
+    background: #1a3b8c !important;
+    border: none !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,.1) !important;
+}
+[data-ui="old"] .home-tile-icon, [data-ui="old"] .home-tile-desc, [data-ui="old"] .home-tile-arrow { display: none !important; }
+[data-ui="old"] .home-tile-title { color: #fff !important; font-size: 18px !important; font-weight: 400 !important; text-align: center !important; }
+[data-ui="old"] .home-tile.locked { background: #8a9bb8 !important; }
+[data-ui="old"] .home-actions {
+    justify-content: center !important;
+    margin-top: 5px !important;
+}
+[data-ui="old"] .btn-logout {
+    width: 100% !important;
+    max-width: 320px !important;
+    padding: 12px 30px !important;
+    font-size: 16px !important;
+    font-weight: 400 !important;
+    background: #e74c3c !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 10px !important;
+}
+[data-ui="old"] .entry-hero { background: #fff !important; padding: 30px 20px 0 !important; }
+[data-ui="old"] .entry-hero::before, [data-ui="old"] .entry-hero::after { display: none !important; }
+[data-ui="old"] .entry-eyebrow, [data-ui="old"] .main-subtitle { display: none !important; }
+[data-ui="old"] .entry-logo-wrap { background: transparent !important; border: none !important; box-shadow: none !important; width: 70px !important; height: 70px !important; margin-bottom: 0 !important; }
+[data-ui="old"] .avatar-img { width: 70px !important; height: 70px !important; }
+[data-ui="old"] .main-title { color: #1a3b8c !important; font-size: 32px !important; }
+[data-ui="old"] .btn-custom { background: #1a3b8c !important; box-shadow: none !important; border-radius: 30px !important; }
+[data-ui="old"] .btn-custom .btn-arrow, [data-ui="old"] .entry-foot { display: none !important; }
+[data-ui="old"] .lp-hero { background: #fff !important; padding: 0 0 10px !important; }
+[data-ui="old"] .lp-hero::before, [data-ui="old"] .lp-brand, [data-ui="old"] .lp-hero-sub { display: none !important; }
+[data-ui="old"] .login-title { color: #1a3b8c !important; text-align: center !important; font-size: 34px !important; margin-bottom: 20px !important; }
+[data-ui="old"] .lp-field label { display: none !important; }
+[data-ui="old"] .lp-field { margin-bottom: 14px !important; }
+[data-ui="old"] .lp-back { font-size: 24px !important; padding: 4px 10px !important; border-radius: 8px !important; background: transparent !important; border: none !important; box-shadow: none !important; }
+[data-ui="old"] .warning-text { background: transparent !important; border: none !important; padding: 0 !important; color: #e74c3c !important; text-align: center !important; }
+[data-ui="old"] .lp-tip { background: transparent !important; border: none !important; padding: 0 !important; color: #e67e22 !important; text-align: center !important; }
+[data-ui="old"] .teacher-link { background: transparent !important; border: none !important; color: #e67e22 !important; text-decoration: underline !important; font-size: 14px !important; }
+[data-ui="old"] .btn-submit { background: #1a3b8c !important; box-shadow: none !important; border-radius: 10px !important; }
+[data-ui="old"] .more-topbar, [data-ui="old"] .more-eyebrow,
+[data-ui="old"] .menu-btn-icon, [data-ui="old"] .menu-btn-desc,
+[data-ui="old"] .menu-btn-arrow { display: none !important; }
+[data-ui="old"] .more-hero { background: transparent !important; box-shadow: none !important; padding: 0 !important; margin-bottom: 14px !important; text-align: center !important; }
+[data-ui="old"] .page-title { color: #1a3b8c !important; }
+[data-ui="old"] .perm-badge { background: #eef2ff !important; color: #1a3b8c !important; border: none !important; }
+[data-ui="old"] .more-grid { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 14px !important; }
+[data-ui="old"] .menu-btn {
+    max-width: 320px !important; min-height: 56px !important;
+    flex-direction: row !important; align-items: center !important; justify-content: center !important;
+    padding: 12px 20px !important; border-radius: 16px !important;
+    background: #1a3b8c !important; color: #fff !important; border: none !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,.1) !important;
+}
+[data-ui="old"] .menu-btn-title { color: #fff !important; font-size: 18px !important; font-weight: 400 !important; }
+[data-ui="old"] .menu-btn.locked { background: #8a9bb8 !important; }
+/* 旧版师生档案：还原经典卡片与检索栏 */
+[data-ui="old"] .ar-wrap { max-width: none !important; padding: 15px 10px 30px !important; }
+[data-ui="old"] .back-arrow {
+    position: absolute !important; top: 20px !important; left: 20px !important;
+    font-size: 28px !important; font-weight: 400 !important; color: #1a3b8c !important;
+    padding: 6px 12px !important; border: none !important; border-radius: 8px !important;
+    background: transparent !important; box-shadow: none !important;
+}
+[data-ui="old"] .ar-header-left { display: block !important; text-align: center !important; }
+[data-ui="old"] .ar-header {
+    background: transparent !important; box-shadow: none !important;
+    display: block !important; padding: 0 0 8px !important; margin-bottom: 0 !important;
+    overflow: visible !important;
+}
+[data-ui="old"] .ar-header::before, [data-ui="old"] .ar-header::after,
+[data-ui="old"] .ar-brand, [data-ui="old"] .ar-header-sub { display: none !important; }
+[data-ui="old"] .ar-title {
+    font-size: 30px !important; font-weight: bold !important; color: #1a3b8c !important;
+    text-align: center !important; margin: 0 0 18px !important;
+}
+[data-ui="old"] .ar-header-right { display: flex !important; justify-content: center !important; margin: -4px 0 18px !important; }
+[data-ui="old"] .ar-video-btn {
+    background: #1a3b8c !important; border: none !important; border-radius: 999px !important;
+    color: #fff !important; font-size: 15px !important; font-weight: 700 !important;
+    padding: 9px 28px !important; box-shadow: 0 4px 12px rgba(26,59,140,.25) !important;
+}
+[data-ui="old"] .ar-filter {
+    flex-direction: column !important; align-items: stretch !important;
+    padding: 15px !important; margin-bottom: 20px !important;
+    background: #fff !important; border: none !important; border-radius: 12px !important;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06) !important;
+}
+[data-ui="old"] .ar-search {
+    flex: 1 !important; min-width: 150px !important; background: transparent !important;
+    border: none !important; padding: 0 !important; box-shadow: none !important;
+}
+[data-ui="old"] .ar-search svg { display: none !important; }
+[data-ui="old"] .ar-search input {
+    height: 38px !important; padding: 0 12px !important;
+    border: 1px solid #ddd !important; border-radius: 8px !important;
+    background: #fff !important; font-size: 15px !important; color: #333 !important;
+}
+[data-ui="old"] .ar-tabs, [data-ui="old"] .ar-result-bar { display: none !important; }
+[data-ui="old"] .ar-select-old { display: flex !important; align-items: center !important; gap: 10px !important; flex-wrap: wrap !important; }
+[data-ui="old"] .ar-select-old label { font-size: 15px !important; font-weight: bold !important; color: #333 !important; margin: 0 !important; }
+[data-ui="old"] .ar-select-old select {
+    height: 38px !important; padding: 0 12px !important; border-radius: 8px !important;
+    border: 1px solid #ddd !important; font-size: 15px !important; background: #fff !important;
+    color: #333 !important; flex: 1 !important; min-width: 120px !important;
+    -webkit-appearance: none !important; appearance: none !important; cursor: pointer !important;
+}
+[data-ui="old"] .ar-section { margin-bottom: 0 !important; }
+[data-ui="old"] .ar-section-head {
+    display: block !important; margin: 25px 0 15px !important; padding: 0 0 8px !important;
+    border: none !important; border-bottom: 2px solid #1a3b8c !important;
+}
+[data-ui="old"] .ar-section-head.ar-teacher-head { border-bottom-color: #e67e22 !important; }
+[data-ui="old"] .ar-section-icon, [data-ui="old"] .ar-count { display: none !important; }
+[data-ui="old"] .ar-section-title, [data-ui="old"] .ar-teacher-head .ar-section-title {
+    font-size: 24px !important; font-weight: bold !important; color: #1a3b8c !important; margin: 0 !important;
+}
+[data-ui="old"] .ar-teacher-head .ar-section-title { color: #e67e22 !important; }
+[data-ui="old"] .card-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important; gap: 15px !important; }
+[data-ui="old"] .card-item.ar-card {
+    padding: 15px 16px !important; border: none !important; border-left: 4px solid #1a3b8c !important;
+    border-radius: 12px !important; background: #fff !important;
+    box-shadow: 0 2px 12px rgba(0,0,0,.08) !important;
+}
+[data-ui="old"] .card-item.ar-card:hover { transform: none !important; box-shadow: 0 2px 12px rgba(0,0,0,.08) !important; }
+[data-ui="old"] .card-item.ar-card.ar-student {
+    background: rgba(255,255,255,.42) !important;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,.75) !important; border-left: 4px solid #1a3b8c !important;
+    box-shadow: 0 8px 32px rgba(31,38,135,.12) !important;
+}
+[data-ui="old"] .card-item.ar-card.ar-teacher {
+    background: #fef9e7 !important; border-left: 4px solid #e67e22 !important;
+    box-shadow: 0 2px 12px rgba(0,0,0,.08) !important;
+}
+[data-ui="old"] .ar-card-head { display: block !important; padding: 0 !important; border: none !important; margin: 0 0 6px !important; }
+[data-ui="old"] .ar-avatar, [data-ui="old"] .ar-chip, [data-ui="old"] .ar-head-sub, [data-ui="old"] .ar-scores { display: none !important; }
+[data-ui="old"] .ar-card .name { font-size: 18px !important; font-weight: bold !important; color: #1a3b8c !important; margin-bottom: 6px !important; }
+[data-ui="old"] .ar-teacher .name { color: #e67e22 !important; }
+[data-ui="old"] .ar-info { margin-top: 0 !important; }
+[data-ui="old"] .card-item.ar-card .info-row, [data-ui="old"] .card-item.ar-card .info-row.ar-quote-row {
+    display: flex !important; justify-content: space-between !important; align-items: flex-start !important;
+    padding: 2px 0 !important; margin: 0 !important; font-size: 13px !important; color: #555 !important;
+    border: none !important; border-bottom: 1px solid #f0f0f0 !important;
+    border-radius: 0 !important; background: transparent !important;
+}
+[data-ui="old"] .card-item.ar-card .info-row:last-child { border-bottom: none !important; }
+[data-ui="old"] .card-item.ar-card .label, [data-ui="old"] .card-item.ar-card .info-row.ar-quote-row .label {
+    font-weight: 600 !important; color: #333 !important;
+}
+[data-ui="old"] .card-item.ar-card .info-row span:last-child,
+[data-ui="old"] .card-item.ar-card .info-row.ar-quote-row span:last-child {
+    display: inline !important; text-align: right !important; color: #555 !important;
+}
+[data-ui="old"] .ar-score-row { display: flex !important; }
+@media (min-width: 768px) {
+    [data-ui="old"] .ar-filter { flex-direction: row !important; justify-content: space-between !important; align-items: center !important; }
+    [data-ui="old"] .ar-search input { width: 250px !important; }
+}
+@media (max-width: 480px) {
+    [data-ui="old"] .ar-title { font-size: 24px !important; }
+    [data-ui="old"] .card-grid { grid-template-columns: 1fr !important; }
+    [data-ui="old"] .card-item.ar-card { padding: 12px 14px !important; }
+    [data-ui="old"] .ar-card .name { font-size: 16px !important; }
+    [data-ui="old"] .card-item.ar-card .info-row { font-size: 12px !important; }
+    [data-ui="old"] .ar-filter { padding: 12px !important; }
+    [data-ui="old"] .ar-search input, [data-ui="old"] .ar-select-old select { font-size: 14px !important; height: 36px !important; }
+    [data-ui="old"] .ar-section-title { font-size: 20px !important; }
+    [data-ui="old"] .back-arrow { font-size: 24px !important; top: 12px !important; left: 12px !important; padding: 4px 10px !important; }
+}
+@media (max-width: 899px) {
+    [data-ui="old"] .home-topbar { padding: 10px 12px 10px 64px !important; }
+    html[data-ui="old"].sidebar-collapsed .home-topbar { padding-left: 64px !important; }
+    [data-ui="old"] .home-topbar .home-brand { font-size: 14px !important; gap: 6px !important; }
+    [data-ui="old"] .home-nav { gap: 2px !important; flex-wrap: nowrap !important; }
+    [data-ui="old"] .home-nav a { font-size: 13px !important; padding: 6px 8px !important; }
+}
+</style>
+'''
+
+
 def _android_update_snippet():
     ua = request.headers.get('User-Agent', '') or ''
     m = re.search(r'WeeklyNewsApp/(\d+(?:\.\d+)*)', ua)
@@ -632,6 +1077,14 @@ def add_global_ui(response):
         return response
     html = response.get_data(as_text=True)
     changed = False
+    if 'id="mzxw-new-ui"' not in html and 'id="mzxw-old-compat"' not in html and '</head>' in html:
+        _kh = session.get('login_kaohao', '')
+        _ui_ver = get_user_ui_version(_kh)
+        _is_dark = bool(_kh and get_user_dark_mode(_kh))
+        if '<html' in html:
+            html = html.replace('<html', '<html data-ui="%s" data-theme="%s"' % (_ui_ver, 'dark' if _is_dark else 'light'), 1)
+        html = html.replace('</head>', (_NEW_UI_STYLE if _ui_ver == 'new' else _OLD_UI_COMPAT) + '</head>', 1)
+        changed = True
     if 'id="dsh-global-ui"' not in html:
         if '</head>' in html:
             html = html.replace('</head>', _GLOBAL_UI_STYLE + '</head>', 1)
@@ -1387,6 +1840,7 @@ feedback_list = []
 next_feedback_id = 1
 bg_color = "#e6f4ff"
 dark_mode_preferences = {}
+ui_version_pref = {}        # {考号: 'new' | 'old'}，默认新版
 
 bootstrap_css = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
 bootstrap_js = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
@@ -1481,7 +1935,7 @@ def _parse_iso_datetime(s):
 def load_state_log():
     """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈、更新日志。"""
     global next_feedback_id, next_update_log_id, update_github_enabled, next_admin_popup_id, notice_2027_image
-    global admin_pass_enabled, admin_pass_value
+    global admin_pass_enabled, admin_pass_value, ui_version_pref
     if not os.path.exists(STATE_LOG_PATH):
         return
     applied = 0
@@ -1679,6 +2133,10 @@ def load_state_log():
                             admin_pass_value = str(event.get('value'))
                     elif etype == 'notice_2027_cfg':
                         notice_2027_image = clamp_popup_image(event.get('image', ''))
+                    elif etype == 'ui_version':
+                        _vkh = str(event.get('kaohao') or '')
+                        if _vkh:
+                            ui_version_pref[_vkh] = 'old' if event.get('version') == 'old' else 'new'
                     else:
                         continue
                     applied += 1
@@ -1707,7 +2165,7 @@ def write_state_snapshot():
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
 
-# ====================== 更新日志（V2.5.5） ======================
+# ====================== 更新日志（V2.5.4-beta.2） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
 GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/lao6618/mzxw/releases/latest'
 GITHUB_TAGS_API = 'https://api.github.com/repos/lao6618/mzxw/tags?per_page=1'
@@ -2119,6 +2577,12 @@ def get_user_dark_mode(kaohao):
         return dark_mode_preferences[kaohao]
     return False
 
+def get_user_ui_version(kaohao):
+    """个人中心界面版本：'new'（默认新版）或 'old'（旧版）。"""
+    if kaohao and ui_version_pref.get(kaohao) == 'old':
+        return 'old'
+    return 'new'
+
 def get_dark_mode_css(dark_mode):
     if not dark_mode:
         return ""
@@ -2388,253 +2852,185 @@ def index():
             align-items: center;
             justify-content: center;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 20px;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            padding: 24px 18px;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%);
         }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        body::before, body::after {
+            content: "";
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
         }
-        .main-card {
-            background: white;
-            border-radius: 20px;
-            padding: 40px 30px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        body::before {
+            width: 420px; height: 420px;
+            top: -180px; right: -130px;
+            background: radial-gradient(circle, rgba(59,130,246,0.20), rgba(59,130,246,0) 70%);
+        }
+        body::after {
+            width: 360px; height: 360px;
+            bottom: -170px; left: -120px;
+            background: radial-gradient(circle, rgba(99,102,241,0.14), rgba(99,102,241,0) 70%);
+        }
+        .entry-card {
+            position: relative;
+            width: 100%;
+            max-width: 430px;
+            background: rgba(255,255,255,0.95);
+            border: 1px solid rgba(26,59,140,0.08);
+            border-radius: 26px;
+            overflow: hidden;
+            box-shadow: 0 22px 60px rgba(26,59,140,0.14);
+        }
+        .entry-hero {
+            position: relative;
+            overflow: hidden;
+            padding: 38px 28px 34px;
             text-align: center;
-            max-width: 420px;
-            width: 100%;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
         }
-        .main-title {
-            font-size: 36px;
-            font-weight: bold;
-            color: #1a3b8c;
-            letter-spacing: 2px;
-            white-space: nowrap;
-            margin: 0;
+        .entry-hero::before, .entry-hero::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
         }
-        .main-subtitle {
-            font-size: 22px;
-            color: #2c52b6;
-            margin-top: 6px;
+        .entry-hero::before {
+            width: 240px; height: 240px;
+            right: -80px; top: -110px;
+            background: radial-gradient(circle, rgba(255,255,255,0.20), rgba(255,255,255,0) 70%);
         }
-        .agreement-text {
-            font-size: 11px;
-            color: #888;
-            margin-top: 10px;
-            line-height: 1.4;
+        .entry-hero::after {
+            width: 180px; height: 180px;
+            left: -70px; bottom: -100px;
+            background: radial-gradient(circle, rgba(147,197,253,0.22), rgba(147,197,253,0) 70%);
         }
-        .update-info {
-            color: #555;
-            margin-top: 8px;
-            font-size: 14px;
-        }
-        .btn-group-custom {
-            margin-top: 25px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        .btn-custom {
-            padding: 14px 40px;
-            font-size: 18px;
-            border-radius: 30px;
-            background: #1a3b8c;
-            color: white;
-            border: none;
-            transition: all 0.2s;
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-            cursor: pointer;
-            width: 100%;
-        }
-        .btn-custom:active {
-            transform: scale(0.97);
-        }
-        .btn-link-custom {
-            font-size: 15px;
-            color: #1a3b8c;
-            cursor: pointer;
-            text-decoration: underline;
-            background: none;
-            border: none;
-            padding: 8px;
-            -webkit-tap-highlight-color: transparent;
+        .entry-logo-wrap {
+            position: relative;
+            width: 82px; height: 82px;
+            margin: 0 auto 18px;
+            border-radius: 22px;
+            background: rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.28);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 22px rgba(0,0,0,0.12);
         }
         .avatar-img {
-            width: 70px;
-            height: 70px;
-            border-radius: 12px;
-            margin-top: 18px;
+            width: 64px; height: 64px;
+            border-radius: 15px;
             object-fit: cover;
             cursor: default;
+            pointer-events: none;
+            user-select: none;
         }
+        .entry-eyebrow {
+            position: relative;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: rgba(255,255,255,0.72);
+        }
+        .main-title {
+            position: relative;
+            font-size: 33px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: #fff;
+            white-space: nowrap;
+            margin: 8px 0 8px;
+        }
+        .main-subtitle {
+            position: relative;
+            font-size: 13.5px;
+            color: rgba(255,255,255,0.84);
+        }
+        .entry-body {
+            padding: 26px 28px 28px;
+        }
+        .agreement-text {
+            font-size: 12px;
+            color: #7c8aa5;
+            line-height: 1.8;
+            background: #f5f8ff;
+            border: 1px solid rgba(26,59,140,0.07);
+            border-radius: 14px;
+            padding: 12px 14px;
+        }
+        .agreement-text a {
+            color: #2455c4;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .agreement-text a:hover { text-decoration: underline; }
+        .btn-group-custom { margin-top: 22px; }
+        .btn-custom {
+            width: 100%;
+            height: 52px;
+            border: none;
+            border-radius: 14px;
+            font-size: 17px;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a, #2455c4 55%, #3b82f6);
+            box-shadow: 0 10px 24px rgba(37,99,235,0.26);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            font-family: inherit;
+            transition: transform 0.18s, box-shadow 0.18s;
+            touch-action: manipulation;
+        }
+        .btn-custom:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(37,99,235,0.34); }
+        .btn-custom:active { transform: scale(0.98); }
+        .btn-custom .btn-arrow { font-size: 20px; font-weight: 400; transition: transform 0.18s; }
+        .btn-custom:hover .btn-arrow { transform: translateX(3px); }
+        .entry-foot {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 12px;
+            color: #9aa7bf;
+        }
+        {% if dark_mode %}
+        body { background: linear-gradient(135deg, #0f172a 0%, #16213c 55%, #1a2746 100%); }
+        .entry-card { background: rgba(27,36,58,0.96); border-color: rgba(255,255,255,0.08); box-shadow: 0 22px 60px rgba(0,0,0,0.45); }
+        .entry-body { color: #d5d9e6; }
+        .agreement-text { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.08); color: #9aa3b8; }
+        .agreement-text a { color: #7aa7ff; }
+        .entry-foot { color: #707a94; }
+        {% endif %}
         @media (max-width: 480px) {
-            .main-card {
-                padding: 30px 20px;
-            }
-            .main-title {
-                font-size: 28px;
-            }
-            .main-subtitle {
-                font-size: 18px;
-            }
-            .btn-custom {
-                padding: 12px 30px;
-                font-size: 16px;
-            }
-            .agreement-text {
-                font-size: 10px;
-            }
+            body { padding: 16px 14px; }
+            .entry-hero { padding: 30px 20px 28px; }
+            .main-title { font-size: 27px; }
+            .entry-body { padding: 22px 18px 24px; }
+            .agreement-text { font-size: 11px; }
+            .btn-custom { height: 48px; font-size: 16px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <div class="main-card">
-        <h1 class="main-title">《每周新闻》</h1>
-        <div class="agreement-text">登录即代表您同意<a href="/mzxw" target="_blank" style="color:blue;text-decoration:underline;">《每周新闻 观看须知》《每周新闻 互动系统同意事项》《每周新闻 网络内容同意事项》</a></div>
-        <div class="btn-group-custom">
-            <button class="btn-custom" onclick="location.href='{{ url_for('login_page') }}'">登陆</button>
+    <div class="entry-card">
+        <div class="entry-hero">
+            <div class="entry-logo-wrap">
+                <img src="/static/mzxw_1.png" class="avatar-img no-zoom" alt="图标" onerror="this.style.display='none'">
+            </div>
+            <div class="entry-eyebrow">WEEKLY NEWS</div>
+            <h1 class="main-title">《每周新闻》</h1>
+            <div class="main-subtitle">登录即开启本周内容</div>
         </div>
-        <img src="/static/mzxw_1.png" class="avatar-img no-zoom" alt="图标" onerror="this.style.display='none'">
+        <div class="entry-body">
+            <div class="agreement-text">登录即代表您同意<a href="/mzxw" target="_blank">《每周新闻 观看须知》《每周新闻 互动系统同意事项》《每周新闻 网络内容同意事项》</a></div>
+            <div class="btn-group-custom">
+                <button class="btn-custom" onclick="location.href='{{ url_for('login_page') }}'">登陆<span class="btn-arrow">→</span></button>
+            </div>
+            <div class="entry-foot">每周新闻 · 欢迎回来</div>
+        </div>
     </div>
-    <script>
-        function openImageViewer(src) {
-            var overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;';
-            var img = document.createElement('img');
-            img.src = src;
-            img.draggable = false;
-            img.style.cssText = 'max-width:90%;max-height:90%;object-fit:contain;border-radius:8px;box-shadow:0 4px 30px rgba(0,0,0,0.5);cursor:zoom-in;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;';
-            img.onclick = function(e) { e.stopPropagation(); };
-
-            var scale = 1, tx = 0, ty = 0;
-            var startX = 0, startY = 0, startTx = 0, startTy = 0;
-            var dragging = false, moved = false;
-            var pointers = {};
-            var pinchDist = 0, pinchScale = 1;
-
-            function clampPan() {
-                var maxX = Math.max(0, (img.offsetWidth * scale - overlay.clientWidth) / 2);
-                var maxY = Math.max(0, (img.offsetHeight * scale - overlay.clientHeight) / 2);
-                if (tx > maxX) { tx = maxX; }
-                if (tx < -maxX) { tx = -maxX; }
-                if (ty > maxY) { ty = maxY; }
-                if (ty < -maxY) { ty = -maxY; }
-            }
-            function apply() {
-                clampPan();
-                img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
-                img.style.cursor = scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
-            }
-            function setScale(v) {
-                scale = Math.max(1, Math.min(v, 5));
-                if (scale === 1) { tx = 0; ty = 0; }
-                apply();
-            }
-
-            overlay.addEventListener('wheel', function(e) {
-                e.preventDefault();
-                setScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
-            }, { passive: false });
-
-            overlay.addEventListener('pointerdown', function(e) {
-                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-                var ids = Object.keys(pointers);
-                if (ids.length === 1) {
-                    dragging = true;
-                    moved = false;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    startTx = tx;
-                    startTy = ty;
-                    apply();
-                } else if (ids.length === 2) {
-                    dragging = false;
-                    moved = true;
-                    var a = pointers[ids[0]], b = pointers[ids[1]];
-                    pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-                    pinchScale = scale;
-                }
-            });
-
-            overlay.addEventListener('pointermove', function(e) {
-                if (!pointers[e.pointerId]) { return; }
-                pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-                var ids = Object.keys(pointers);
-                if (ids.length === 2) {
-                    var a = pointers[ids[0]], b = pointers[ids[1]];
-                    var dist = Math.hypot(a.x - b.x, a.y - b.y);
-                    if (pinchDist > 0) { setScale(pinchScale * dist / pinchDist); }
-                } else if (dragging) {
-                    var dx = e.clientX - startX;
-                    var dy = e.clientY - startY;
-                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) { moved = true; }
-                    tx = startTx + dx;
-                    ty = startTy + dy;
-                    apply();
-                }
-            });
-
-            function release(e) {
-                delete pointers[e.pointerId];
-                var ids = Object.keys(pointers);
-                if (ids.length === 0) {
-                    dragging = false;
-                    apply();
-                } else if (ids.length === 1) {
-                    var p = pointers[ids[0]];
-                    dragging = true;
-                    moved = true;
-                    startX = p.x;
-                    startY = p.y;
-                    startTx = tx;
-                    startTy = ty;
-                }
-            }
-            overlay.addEventListener('pointerup', release);
-            overlay.addEventListener('pointercancel', release);
-
-            var prevBodyOverflow = document.body.style.overflow;
-            var prevHtmlOverflow = document.documentElement.style.overflow;
-            document.body.style.overflow = 'hidden';
-            document.documentElement.style.overflow = 'hidden';
-
-            function close() {
-                document.body.style.overflow = prevBodyOverflow;
-                document.documentElement.style.overflow = prevHtmlOverflow;
-                if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
-            }
-            overlay.onclick = function(e) {
-                if (e.target === overlay && !moved) { close(); }
-            };
-            window.addEventListener('keydown', function onKey(e) {
-                if (e.key === 'Escape' || e.keyCode === 27) {
-                    close();
-                    window.removeEventListener('keydown', onKey);
-                }
-            });
-
-            overlay.appendChild(img);
-            document.body.appendChild(overlay);
-        }
-        document.querySelectorAll('img[src*="/static/"]').forEach(img => {
-            if (!img.onclick && !img.classList.contains('no-zoom')) {
-                const src = img.src;
-                img.style.cursor = 'pointer';
-                img.onclick = function(e) {
-                    e.stopPropagation();
-                    openImageViewer(src);
-                };
-            }
-        });
-    </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
+''', bootstrap_css=bootstrap_css, dark_mode=dark_mode, dark_mode_css=dark_mode_css)
 
 # ====================== 登录和注册页面 ======================
 @app.route('/login_page')
@@ -2687,154 +3083,239 @@ def login_page():
             align-items: center;
             justify-content: center;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 20px;
+            padding: 24px 18px;
             position: relative;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%);
         }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        body::before, body::after {
+            content: "";
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
         }
-        .back-arrow {
+        body::before {
+            width: 420px; height: 420px;
+            top: -180px; right: -130px;
+            background: radial-gradient(circle, rgba(59,130,246,0.20), rgba(59,130,246,0) 70%);
+        }
+        body::after {
+            width: 360px; height: 360px;
+            bottom: -170px; left: -120px;
+            background: radial-gradient(circle, rgba(99,102,241,0.14), rgba(99,102,241,0) 70%);
+        }
+        .lp-back {
             position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
+            top: 20px; left: 20px;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 15px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.82);
+            border: 1px solid rgba(26,59,140,0.10);
+            color: #46577d;
+            font-size: 13.5px; font-weight: 600;
+            text-decoration: none !important;
+            box-shadow: 0 4px 14px rgba(26,59,140,0.06);
+            transition: background 0.18s, color 0.18s, transform 0.18s;
             touch-action: manipulation;
         }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
+        .lp-back:hover { background: #eaf0ff; color: #1a3b8c; transform: translateY(-1px); }
+        .lp-back:active { transform: scale(0.97); }
         .login-card {
-            background: white;
-            border-radius: 16px;
-            padding: 35px 30px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-            max-width: 400px;
+            position: relative;
             width: 100%;
+            max-width: 430px;
+            background: rgba(255,255,255,0.96);
+            border: 1px solid rgba(26,59,140,0.08);
+            border-radius: 26px;
+            overflow: hidden;
+            box-shadow: 0 22px 60px rgba(26,59,140,0.14);
             margin-top: 10px;
         }
+        .lp-hero {
+            position: relative;
+            overflow: hidden;
+            padding: 26px 28px 24px;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
+        }
+        .lp-hero::before {
+            content: "";
+            position: absolute;
+            width: 240px; height: 240px;
+            right: -80px; top: -110px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.20), rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+        .lp-brand {
+            position: relative;
+            display: inline-flex; align-items: center; gap: 10px;
+            font-size: 12px; font-weight: 700; letter-spacing: 1px;
+            color: rgba(255,255,255,0.78);
+        }
+        .lp-brand img {
+            width: 26px; height: 26px;
+            border-radius: 7px;
+            object-fit: cover;
+            background: rgba(255,255,255,0.2);
+        }
         .login-title {
-            font-size: 36px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
-            margin-bottom: 25px;
+            position: relative;
+            font-size: 28px; font-weight: 800;
+            color: #fff; text-align: left;
+            margin: 12px 0 6px;
         }
-        .form-control {
-            height: 48px;
-            font-size: 16px;
-            border-radius: 10px;
-            -webkit-appearance: none;
-            appearance: none;
+        .lp-hero-sub {
+            position: relative;
+            font-size: 13px;
+            color: rgba(255,255,255,0.85);
         }
-        .form-control:focus {
-            border-color: #1a3b8c;
-            box-shadow: 0 0 0 0.2rem rgba(26, 59, 140, 0.15);
-        }
-        .btn-submit {
-            padding: 12px 30px;
-            font-size: 18px;
-            background: #1a3b8c;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: 0.2s;
-            touch-action: manipulation;
-            width: 100%;
-        }
-        .btn-submit:active {
-            transform: scale(0.97);
-        }
-        .register-link {
-            color: #1a3b8c;
-            cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-        }
-        .teacher-link {
-            color: #e67e22;
-            cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-            margin-top: 8px;
-            display: block;
-            text-align: center;
+        .lp-body {
+            padding: 24px 28px 26px;
         }
         .warning-text {
-            color: #e74c3c;
-            font-size: 14px;
-            text-align: center;
-            margin-bottom: 10px;
-            font-weight: bold;
-            display: {{ 'block' if show_warning else 'none' }};
+            display: {{ 'flex' if show_warning else 'none' }};
+            align-items: flex-start; gap: 8px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff5f2;
+            border: 1px solid #ffd9cf;
+            color: #c2410c;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.55;
+            margin-bottom: 16px;
         }
+        .lp-field { margin-bottom: 14px; }
+        .lp-field label {
+            display: block;
+            font-size: 12.5px; font-weight: 700;
+            color: #46577d;
+            margin-bottom: 7px;
+        }
+        .form-control {
+            display: block;
+            width: 100%;
+            height: 46px;
+            padding: 10px 14px;
+            font-size: 15px;
+            color: #1e293b;
+            background: #f8faff;
+            border: 1px solid #dce5f5;
+            border-radius: 12px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+        }
+        .form-control::placeholder { color: #a4b0c7; }
+        .form-control:focus {
+            background: #fff;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.14);
+        }
+        .lp-tip {
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #f0f6ff;
+            border: 1px solid #dbe8ff;
+            color: #4a6494;
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 2px 0 16px;
+        }
+        .btn-submit {
+            width: 100%;
+            height: 50px;
+            border: none;
+            border-radius: 14px;
+            font-size: 17px; font-weight: 700;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a, #2455c4 55%, #3b82f6);
+            box-shadow: 0 10px 24px rgba(37,99,235,0.26);
+            cursor: pointer;
+            font-family: inherit;
+            transition: transform 0.18s, box-shadow 0.18s;
+            touch-action: manipulation;
+        }
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(37,99,235,0.34); }
+        .btn-submit:active { transform: scale(0.98); }
+        .teacher-link {
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            margin-top: 18px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            background: #fff8ef;
+            border: 1px solid #ffe3c2;
+            color: #c2610c;
+            font-size: 13.5px; font-weight: 600;
+            text-decoration: none !important;
+            cursor: pointer;
+            transition: background 0.18s, border-color 0.18s, transform 0.18s;
+            touch-action: manipulation;
+        }
+        .teacher-link:hover { background: #fff1df; border-color: #fcd19b; }
+        .teacher-link:active { transform: scale(0.98); }
+        {% if dark_mode %}
+        body { background: linear-gradient(135deg, #0f172a 0%, #16213c 55%, #1a2746 100%); }
+        .lp-back { background: rgba(35,46,72,0.86); border-color: rgba(255,255,255,0.08); color: #c3cbe0; }
+        .lp-back:hover { background: #2c3a5e; color: #fff; }
+        .login-card { background: rgba(27,36,58,0.96); border-color: rgba(255,255,255,0.08); box-shadow: 0 22px 60px rgba(0,0,0,0.45); }
+        .lp-field label { color: #c3cbe0; }
+        .form-control { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); color: #e8ecf6; }
+        .form-control::placeholder { color: #707a94; }
+        .form-control:focus { background: rgba(255,255,255,0.09); border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.16); }
+        .warning-text { background: rgba(194,65,12,0.14); border-color: rgba(251,146,60,0.28); color: #fdba74; }
+        .lp-tip { background: rgba(59,130,246,0.12); border-color: rgba(96,165,250,0.22); color: #a9c4f5; }
+        .teacher-link { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.26); color: #fcd34d; }
+        .teacher-link:hover { background: rgba(245,158,11,0.2); }
+        {% endif %}
         @media (max-width: 480px) {
-            .login-card {
-                padding: 25px 18px;
-            }
-            .login-title {
-                font-size: 28px;
-            }
-            .form-control {
-                height: 44px;
-                font-size: 15px;
-            }
-            .btn-submit {
-                font-size: 16px;
-                padding: 10px 20px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
+            body { padding: 18px 14px; }
+            .lp-back { top: 12px; left: 12px; font-size: 12.5px; padding: 6px 12px; }
+            .lp-hero { padding: 22px 20px 20px; }
+            .login-title { font-size: 24px; }
+            .lp-body { padding: 20px 18px 22px; }
+            .form-control { height: 44px; font-size: 15px; }
+            .btn-submit { height: 46px; font-size: 16px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('index') }}" class="back-arrow">←</a>
+    <a href="{{ url_for('index') }}" class="lp-back">← 返回首页</a>
     <div class="login-card">
-        <div class="login-title">登录</div>
-        <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
-        <form action="{{ url_for('do_login') }}" method="post" id="loginForm">
-            <input type="hidden" name="next" value="{{ next_url }}">
-            <div class="mb-3">
-                <input type="text" class="form-control" name="kaohao" placeholder="请输入考号" required inputmode="numeric">
-            </div>
-            <div class="mb-3">
-                <input type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
-            </div>
-            <div class="mb-4">
-                <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
-            </div>
-            <div id="formError" class="form-error"></div>
-            <div style="color:#e67e22;font-size:13px;text-align:center;margin:-6px 0 12px;line-height:1.6">
-                首次登录无需注册：输入名单上的考号、真实姓名和密码，即自动注册并登录。
-            </div>
-            <div class="d-flex flex-column align-items-center gap-3">
+        <div class="lp-hero">
+            <div class="lp-brand"><img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">每周新闻</div>
+            <div class="login-title">学生登录</div>
+            <div class="lp-hero-sub">请输入考号、真实姓名与密码</div>
+        </div>
+        <div class="lp-body">
+            <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
+            <form action="{{ url_for('do_login') }}" method="post" id="loginForm">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <div class="lp-field">
+                    <label for="lpKaohao">考号</label>
+                    <input id="lpKaohao" type="text" class="form-control" name="kaohao" placeholder="请输入考号" required inputmode="numeric">
+                </div>
+                <div class="lp-field">
+                    <label for="lpPwd">密码</label>
+                    <input id="lpPwd" type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
+                </div>
+                <div class="lp-field">
+                    <label for="lpName">真实姓名</label>
+                    <input id="lpName" type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
+                </div>
+                <div id="formError" class="form-error"></div>
+                <div class="lp-tip">首次登录无需注册：输入名单上的考号、真实姓名和密码，即自动注册并登录。</div>
                 <button type="submit" class="btn-submit" id="loginBtn">确认登陆</button>
-            </div>
-        </form>
-        <span class="teacher-link" onclick="location.href='{{ teacher_login_href }}'">我是老师🧑‍🏫要登录？</span>
+            </form>
+            <a href="{{ teacher_login_href }}" class="teacher-link">我是老师🧑‍🏫要登录？</a>
+        </div>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css, next_url=next_url, teacher_login_href=teacher_login_href)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode=dark_mode, dark_mode_css=dark_mode_css, next_url=next_url, teacher_login_href=teacher_login_href)
 
 @app.route('/login_page_teacher')
 def login_page_teacher():
@@ -2873,168 +3354,247 @@ def login_page_teacher():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
+    <title>老师登录 - 每周新闻</title>
     <link href="{{ bootstrap_css }}" rel="stylesheet">
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
     <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { -webkit-tap-highlight-color: transparent; }
         body {
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 20px;
+            padding: 24px 18px;
             position: relative;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%);
         }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        body::before, body::after {
+            content: "";
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
         }
-        .back-arrow {
+        body::before {
+            width: 420px; height: 420px;
+            top: -180px; right: -130px;
+            background: radial-gradient(circle, rgba(59,130,246,0.20), rgba(59,130,246,0) 70%);
+        }
+        body::after {
+            width: 360px; height: 360px;
+            bottom: -170px; left: -120px;
+            background: radial-gradient(circle, rgba(99,102,241,0.14), rgba(99,102,241,0) 70%);
+        }
+        .lp-back {
             position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
+            top: 20px; left: 20px;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 15px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.82);
+            border: 1px solid rgba(26,59,140,0.10);
+            color: #46577d;
+            font-size: 13.5px; font-weight: 600;
+            text-decoration: none !important;
+            box-shadow: 0 4px 14px rgba(26,59,140,0.06);
+            transition: background 0.18s, color 0.18s, transform 0.18s;
             touch-action: manipulation;
         }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
+        .lp-back:hover { background: #eaf0ff; color: #1a3b8c; transform: translateY(-1px); }
+        .lp-back:active { transform: scale(0.97); }
         .login-card {
-            background: white;
-            border-radius: 16px;
-            padding: 35px 30px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-            max-width: 400px;
+            position: relative;
             width: 100%;
+            max-width: 430px;
+            background: rgba(255,255,255,0.96);
+            border: 1px solid rgba(26,59,140,0.08);
+            border-radius: 26px;
+            overflow: hidden;
+            box-shadow: 0 22px 60px rgba(26,59,140,0.14);
             margin-top: 10px;
         }
+        .lp-hero {
+            position: relative;
+            overflow: hidden;
+            padding: 26px 28px 24px;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
+        }
+        .lp-hero::before {
+            content: "";
+            position: absolute;
+            width: 240px; height: 240px;
+            right: -80px; top: -110px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.20), rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+        .lp-brand {
+            position: relative;
+            display: inline-flex; align-items: center; gap: 10px;
+            font-size: 12px; font-weight: 700; letter-spacing: 1px;
+            color: rgba(255,255,255,0.78);
+        }
+        .lp-brand img {
+            width: 26px; height: 26px;
+            border-radius: 7px;
+            object-fit: cover;
+            background: rgba(255,255,255,0.2);
+        }
         .login-title {
-            font-size: 36px;
-            font-weight: bold;
-            color: #e67e22;
-            text-align: center;
-            margin-bottom: 25px;
+            position: relative;
+            font-size: 28px; font-weight: 800;
+            color: #fff; text-align: left;
+            margin: 12px 0 6px;
+        }
+        .lp-hero-sub {
+            position: relative;
+            font-size: 13px;
+            color: rgba(255,255,255,0.85);
+        }
+        .lp-body { padding: 24px 28px 26px; }
+        .warning-text {
+            display: {{ 'flex' if show_warning else 'none' }};
+            align-items: flex-start; gap: 8px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff5f2;
+            border: 1px solid #ffd9cf;
+            color: #c2410c;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.55;
+            margin-bottom: 16px;
+        }
+        .lp-field { margin-bottom: 14px; }
+        .lp-field label {
+            display: block;
+            font-size: 12.5px; font-weight: 700;
+            color: #46577d;
+            margin-bottom: 7px;
         }
         .form-control {
-            height: 48px;
-            font-size: 16px;
-            border-radius: 10px;
+            display: block;
+            width: 100%;
+            height: 46px;
+            padding: 10px 14px;
+            font-size: 15px;
+            color: #1e293b;
+            background: #f8faff;
+            border: 1px solid #dce5f5;
+            border-radius: 12px;
+            outline: none;
             -webkit-appearance: none;
             appearance: none;
+            transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
         }
+        .form-control::placeholder { color: #a4b0c7; }
         .form-control:focus {
-            border-color: #e67e22;
-            box-shadow: 0 0 0 0.2rem rgba(230, 126, 34, 0.15);
+            background: #fff;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.14);
+        }
+        .lp-tip {
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff8ef;
+            border: 1px solid #ffe3c2;
+            color: #9a5b14;
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 2px 0 16px;
         }
         .btn-submit {
-            padding: 12px 30px;
-            font-size: 18px;
-            background: #e67e22;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: 0.2s;
-            touch-action: manipulation;
             width: 100%;
-        }
-        .btn-submit:active {
-            transform: scale(0.97);
-        }
-        .back-link {
-            color: #1a3b8c;
+            height: 50px;
+            border: none;
+            border-radius: 14px;
+            font-size: 17px; font-weight: 700;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a, #2455c4 55%, #3b82f6);
+            box-shadow: 0 10px 24px rgba(37,99,235,0.26);
             cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-            display: block;
-            text-align: center;
-            margin-top: 12px;
+            font-family: inherit;
+            transition: transform 0.18s, box-shadow 0.18s;
+            touch-action: manipulation;
         }
-        .teacher-register-link {
-            color: #e67e22;
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(37,99,235,0.34); }
+        .btn-submit:active { transform: scale(0.98); }
+        .teacher-link {
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            margin-top: 18px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            background: #eef4ff;
+            border: 1px solid #dbe8ff;
+            color: #2455c4;
+            font-size: 13.5px; font-weight: 600;
+            text-decoration: none !important;
             cursor: pointer;
-            text-decoration: underline;
-            font-size: 14px;
-            white-space: nowrap;
-            display: block;
-            text-align: center;
-            margin-top: 8px;
+            transition: background 0.18s, border-color 0.18s, transform 0.18s;
+            touch-action: manipulation;
         }
-        .warning-text {
-            color: #e74c3c;
-            font-size: 14px;
-            text-align: center;
-            margin-bottom: 10px;
-            font-weight: bold;
-            display: {{ 'block' if show_warning else 'none' }};
-        }
+        .teacher-link:hover { background: #e2ecff; border-color: #c5daff; }
+        .teacher-link:active { transform: scale(0.98); }
+        {% if dark_mode %}
+        body { background: linear-gradient(135deg, #0f172a 0%, #16213c 55%, #1a2746 100%); }
+        .lp-back { background: rgba(35,46,72,0.86); border-color: rgba(255,255,255,0.08); color: #c3cbe0; }
+        .lp-back:hover { background: #2c3a5e; color: #fff; }
+        .login-card { background: rgba(27,36,58,0.96); border-color: rgba(255,255,255,0.08); box-shadow: 0 22px 60px rgba(0,0,0,0.45); }
+        .lp-field label { color: #c3cbe0; }
+        .form-control { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); color: #e8ecf6; }
+        .form-control::placeholder { color: #707a94; }
+        .form-control:focus { background: rgba(255,255,255,0.09); border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.16); }
+        .warning-text { background: rgba(194,65,12,0.14); border-color: rgba(251,146,60,0.28); color: #fdba74; }
+        .lp-tip { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.26); color: #fcd34d; }
+        .teacher-link { background: rgba(59,130,246,0.14); border-color: rgba(96,165,250,0.26); color: #93c5fd; }
+        {% endif %}
         @media (max-width: 480px) {
-            .login-card {
-                padding: 25px 18px;
-            }
-            .login-title {
-                font-size: 28px;
-            }
-            .form-control {
-                height: 44px;
-                font-size: 15px;
-            }
-            .btn-submit {
-                font-size: 16px;
-                padding: 10px 20px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
+            body { padding: 18px 14px; }
+            .lp-back { top: 12px; left: 12px; font-size: 12.5px; padding: 6px 12px; }
+            .lp-hero { padding: 22px 20px 20px; }
+            .login-title { font-size: 24px; }
+            .lp-body { padding: 20px 18px 22px; }
+            .form-control { height: 44px; font-size: 15px; }
+            .btn-submit { height: 46px; font-size: 16px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('index') }}" class="back-arrow">←</a>
+    <a href="{{ url_for('index') }}" class="lp-back">← 返回首页</a>
     <div class="login-card">
-        <div class="login-title">老师登录</div>
-        <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
-        <form action="{{ url_for('do_login_teacher') }}" method="post" id="loginForm">
-            <input type="hidden" name="next" value="{{ next_url }}">
-            <div class="mb-3">
-                <input type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
-            </div>
-            <div class="mb-3">
-                <input type="text" class="form-control" name="subject" placeholder="请输入所教课目" required>
-            </div>
-            <div class="mb-4">
-                <input type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
-            </div>
-            <div id="formError" class="form-error"></div>
-            <div style="color:#e67e22;font-size:13px;text-align:center;margin:-6px 0 12px;line-height:1.6">
-                首次登录无需注册：输入名单上的姓名、所教科目和密码，即自动注册并登录。
-            </div>
-            <button type="submit" class="btn-submit">确认登陆</button>
-        </form>
-        <span class="back-link" onclick="location.href='{{ student_login_href }}'">学生登录</span>
+        <div class="lp-hero">
+            <div class="lp-brand"><img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">每周新闻</div>
+            <div class="login-title">老师登录</div>
+            <div class="lp-hero-sub">请输入姓名、所教课目与密码</div>
+        </div>
+        <div class="lp-body">
+            <div class="warning-text">⚠️ 连续登录失败 5 次，该账号将被临时锁定 5 分钟</div>
+            <form action="{{ url_for('do_login_teacher') }}" method="post" id="loginForm">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <div class="lp-field">
+                    <label for="ltName">真实姓名</label>
+                    <input id="ltName" type="text" class="form-control" name="name" placeholder="请输入真实姓名" required>
+                </div>
+                <div class="lp-field">
+                    <label for="ltSubject">所教课目</label>
+                    <input id="ltSubject" type="text" class="form-control" name="subject" placeholder="请输入所教课目" required>
+                </div>
+                <div class="lp-field">
+                    <label for="ltPwd">密码</label>
+                    <input id="ltPwd" type="password" class="form-control" name="password" placeholder="请输入密码（首次登录即为注册密码）" required>
+                </div>
+                <div id="formError" class="form-error"></div>
+                <div class="lp-tip">首次登录无需注册：输入名单上的姓名、所教科目和密码，即自动注册并登录。</div>
+                <button type="submit" class="btn-submit" id="loginBtn">确认登陆</button>
+            </form>
+            <a href="{{ student_login_href }}" class="teacher-link">我是学生，返回学生登录</a>
+        </div>
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode_css=dark_mode_css, next_url=next_url, student_login_href=student_login_href)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, show_warning=show_warning, dark_mode=dark_mode, dark_mode_css=dark_mode_css, next_url=next_url, student_login_href=student_login_href)
 
 @app.route('/register_page_teacher')
 def register_page_teacher():
@@ -3983,7 +4543,7 @@ def mzxw_download():
 
         <div class="notice">
             <b>说明：</b>本站所有安装包均由我方自行编译打包，未经任何第三方修改。在文件未被他人篡改的前提下，
-            本站站内文件不含病毒。请勿关闭手机或电脑的安全防护（如智能应用控制 SAC、防火墙、火绒），
+            lao6618.cn 站内文件不含病毒。请勿关闭手机或电脑的安全防护（如智能应用控制 SAC、防火墙、火绒），
             若因关闭防护导致安全问题，我方不承担责任。Windows 客户端仅适用于 Windows 系统，安卓客户端仅适用于安卓系统。
         </div>
 
@@ -4072,410 +4632,684 @@ def card():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
+    <title>师生档案 · 每周新闻</title>
     <link href="{{ bootstrap_css }}" rel="stylesheet">
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
     <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { -webkit-tap-highlight-color: transparent; }
         body {
             min-height: 100vh;
-            padding: 15px 10px 30px;
+            margin: 0;
+            padding: 0;
             position: relative;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(-45deg,
-                #f0f4f8,  /* 冷白 */
-                #d4e4ff,  /* 淡蓝 */
-                #c9f0e2,  /* 薄荷绿 */
-                #fdf3c9,  /* 淡黄 */
-                #fbd6e3,  /* 浅粉 */
-                #e3d4ff,  /* 淡紫 */
-                #f0f4f8   /* 回到冷白，首尾呼应 */
-            );
-            background-size: 400% 400%;
-            animation: gradientBG 18s ease infinite;
+            background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%) !important;
+            background-size: auto !important;
+            animation: none !important;
         }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        .ar-wrap {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 62px 20px 56px;
         }
         .back-arrow {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
+            position: static;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: auto;
+            font-size: 15px;
+            font-weight: 600;
+            color: #46577d;
+            text-decoration: none !important;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.9);
+            border: 1px solid rgba(26,59,140,.1);
+            box-shadow: 0 4px 14px rgba(26,59,140,.07);
+            transition: 0.18s;
             touch-action: manipulation;
         }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
-        }
-        .page-title {
-            font-size: 30px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
-            margin-bottom: 18px;
-        }
-        .video-entry-row {
+        .back-arrow:hover { background: #eaf0ff; color: #1a3b8c; }
+        .back-arrow:active { transform: scale(0.96); }
+        .ar-header {
+            position: relative;
             display: flex;
-            justify-content: center;
-            margin: -4px 0 18px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            flex-wrap: wrap;
+            padding: 26px 30px;
+            margin-bottom: 18px;
+            border-radius: 22px;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
+            box-shadow: 0 18px 44px rgba(29, 78, 216, 0.22);
+            overflow: hidden;
         }
-        .video-entry-btn {
+        .ar-header::before, .ar-header::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .ar-header::before {
+            width: 260px; height: 260px;
+            right: -60px; top: -130px;
+            background: radial-gradient(circle, rgba(255,255,255,.20), rgba(255,255,255,0) 70%);
+        }
+        .ar-header::after {
+            width: 180px; height: 180px;
+            right: 150px; bottom: -130px;
+            background: radial-gradient(circle, rgba(147,197,253,.24), rgba(147,197,253,0) 70%);
+        }
+        .ar-header-left {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-width: 0;
+        }
+        .ar-brand {
+            width: 52px; height: 52px;
+            border-radius: 16px;
+            background: rgba(255,255,255,.18);
+            border: 1px solid rgba(255,255,255,.28);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .ar-brand img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+        .ar-title {
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            margin: 0;
+            line-height: 1.3;
+            color: #fff;
+        }
+        .ar-header-sub {
+            margin-top: 5px;
+            font-size: 13px;
+            color: rgba(255,255,255,.8);
+        }
+        .ar-header-right {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .ar-video-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 9px 28px;
+            padding: 10px 20px;
             border-radius: 999px;
-            background: #1a3b8c;
+            background: rgba(255,255,255,.18);
+            border: 1px solid rgba(255,255,255,.32);
             color: #fff;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 700;
-            text-decoration: none;
-            box-shadow: 0 4px 12px rgba(26,59,140,0.25);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            text-decoration: none !important;
+            transition: 0.18s;
             touch-action: manipulation;
         }
-        .video-entry-btn:active {
-            transform: scale(0.95);
-            box-shadow: 0 2px 6px rgba(26,59,140,0.2);
-        }
-        .filter-section {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            margin-bottom: 20px;
-            padding: 15px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
-        }
-        .search-group {
+        .ar-video-btn:hover { background: rgba(255,255,255,.28); transform: translateY(-1px); }
+        .ar-video-btn:active { transform: scale(0.96); }
+
+        .ar-filter {
             display: flex;
             align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .search-group label {
-            font-size: 15px;
-            font-weight: bold;
-            color: #333;
-            margin: 0;
-        }
-        .search-group input {
-            flex: 1;
-            min-width: 150px;
-            height: 38px;
-            padding: 0 12px;
-            border-radius: 8px;
-            border: 1px solid #ddd;
-            font-size: 15px;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-        .search-group input:focus {
-            border-color: #1a3b8c;
-            outline: none;
-            box-shadow: 0 0 0 0.2rem rgba(26,59,140,0.15);
-        }
-        .filter-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .filter-group label {
-            font-size: 15px;
-            font-weight: bold;
-            color: #333;
-            margin: 0;
-        }
-        .filter-group select {
-            height: 38px;
-            padding: 0 12px;
-            border-radius: 8px;
-            border: 1px solid #ddd;
-            font-size: 15px;
-            background: white;
-            cursor: pointer;
-            flex: 1;
-            min-width: 120px;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-        .card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 15px;
-        }
-        .card-item {
-            background: white;
-            border-radius: 12px;
-            padding: 15px 16px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-            transition: transform 0.2s, box-shadow 0.2s;
-            border-left: 4px solid #1a3b8c;
-        }
-        .card-item:active {
-            transform: scale(0.99);
-        }
-        .card-item.teacher-card {
-            background: #fef9e7;
-            border-left: 4px solid #e67e22;
-        }
-        /* 学生档案：毛玻璃背景（20px 模糊） */
-        .card-item.student-card {
-            background: rgba(255, 255, 255, 0.42);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.75);
-            border-left: 4px solid #1a3b8c;
-            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.12);
-        }
-        @supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
-            .card-item.student-card {
-                background: rgba(255, 255, 255, 0.92);
-            }
-        }
-        .card-item .name {
-            font-size: 18px;
-            font-weight: bold;
-            color: #1a3b8c;
-            margin-bottom: 6px;
-        }
-        .card-item.teacher-card .name {
-            color: #e67e22;
-        }
-        .card-item .info-row {
-            display: flex;
             justify-content: space-between;
-            padding: 2px 0;
-            font-size: 13px;
-            color: #555;
-            border-bottom: 1px solid #f0f0f0;
-            gap: 8px;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding: 16px 20px;
+            margin-bottom: 14px;
+            background: rgba(255,255,255,.96);
+            border: 1px solid rgba(26,59,140,.08);
+            border-radius: 20px;
+            box-shadow: 0 12px 36px rgba(26,59,140,.08);
         }
-        .card-item .info-row:last-child {
-            border-bottom: none;
+        .ar-search {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 230px;
+            background: #f6f9ff;
+            border: 1px solid #dce5f5;
+            border-radius: 13px;
+            padding: 0 14px;
+            transition: border-color .18s, box-shadow .18s;
         }
-        .card-item .label {
-            font-weight: 600;
-            color: #333;
+        .ar-search:focus-within {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,.14);
+            background: #fff;
+        }
+        .ar-search svg { width: 18px; height: 18px; stroke: #94a3b8; fill: none; stroke-width: 2; flex-shrink: 0; }
+        .ar-search input {
+            flex: 1;
+            height: 44px;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            font-size: 14.5px;
+            color: #1e293b;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .ar-search input::placeholder { color: #94a3b8; }
+        .ar-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px;
+            background: #eef3fc;
+            border-radius: 13px;
             flex-shrink: 0;
         }
-        .card-item .info-row span:last-child {
+        .ar-tab {
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 600;
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.18s;
+            touch-action: manipulation;
+        }
+        .ar-tab:hover { color: #1a3b8c; }
+        .ar-tab.active {
+            background: #fff;
+            color: #1a3b8c;
+            box-shadow: 0 3px 10px rgba(26,59,140,.12);
+        }
+        .ar-select-old { display: none !important; }
+        .ar-result-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 0 6px 12px;
+            font-size: 13px;
+            color: #7c8aa5;
+        }
+        .ar-result-bar b { color: #1a3b8c; font-weight: 700; }
+        .ar-section { margin-bottom: 28px; }
+        .ar-section.hidden { display: none !important; }
+        .ar-section-head {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            margin: 0 0 14px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(26,59,140,.18);
+        }
+        .ar-section-head.ar-teacher-head { border-bottom-color: rgba(230,126,34,.24); }
+        .ar-section-icon {
+            width: 34px; height: 34px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            background: #e9f0ff;
+            color: #1d4ed8;
+            flex-shrink: 0;
+        }
+        .ar-section-icon svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .ar-teacher-head .ar-section-icon { background: #fff2df; color: #d97706; }
+        .ar-section-title {
+            font-size: 20px;
+            font-weight: 800;
+            color: #172f66;
+            margin: 0;
+        }
+        .ar-teacher-head .ar-section-title { color: #b45309; }
+        .ar-count {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #eaf0ff;
+            color: #1a3b8c;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .ar-teacher-head .ar-count { background: #fff2df; color: #b45309; }
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 16px;
+        }
+        .card-item.ar-card {
+            display: flex;
+            flex-direction: column;
+            padding: 18px 18px 14px;
+            border: 1px solid rgba(26,59,140,.09);
+            border-top: 3px solid #1a3b8c;
+            border-left: 1px solid rgba(26,59,140,.09);
+            border-radius: 18px;
+            background: rgba(255,255,255,.96);
+            box-shadow: 0 8px 26px rgba(26,59,140,.07);
+            transition: transform .2s, box-shadow .2s, border-color .2s;
+        }
+        .card-item.ar-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 36px rgba(26,59,140,.13);
+            border-color: rgba(26,59,140,.2);
+            border-top-color: #1a3b8c;
+        }
+        .card-item.ar-card:active { transform: scale(0.99); }
+        .card-item.ar-card.ar-teacher {
+            border-top-color: #e67e22;
+            background: linear-gradient(180deg, #fffcf5 0%, #fff 42%);
+        }
+        .card-item.ar-card.ar-teacher:hover { border-top-color: #e67e22; border-color: rgba(230,126,34,.28); }
+        .ar-card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eef2f8;
+        }
+        .ar-avatar {
+            width: 46px; height: 46px;
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 800; color: #fff;
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            box-shadow: 0 6px 14px rgba(37,99,235,.22);
+            flex-shrink: 0;
+        }
+        .ar-teacher .ar-avatar {
+            background: linear-gradient(135deg, #d97706, #f59e0b);
+            box-shadow: 0 6px 14px rgba(245,158,11,.24);
+        }
+        .ar-head-copy { flex: 1; min-width: 0; }
+        .ar-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ar-card .name {
+            font-size: 18px;
+            font-weight: 800;
+            color: #172f66;
+            margin: 0;
+            line-height: 1.3;
+        }
+        .ar-teacher .name { color: #b45309; }
+        .ar-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: #eaf0ff;
+            color: #1a3b8c;
+        }
+        .ar-teacher .ar-chip { background: #fff2df; color: #b45309; }
+        .ar-head-sub {
+            margin-top: 4px;
+            font-size: 12px;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ar-scores {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 12px 0 4px;
+        }
+        .ar-score {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .ar-score-label { width: 78px; flex-shrink: 0; color: #7c8aa5; }
+        .ar-score-bar {
+            flex: 1;
+            height: 7px;
+            border-radius: 999px;
+            background: #f1f4fa;
+            overflow: hidden;
+        }
+        .ar-score-bar i {
+            display: block;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            transition: width .35s ease;
+        }
+        .ar-score-num {
+            width: 22px;
+            text-align: right;
+            font-weight: 700;
+            color: #b45309;
+        }
+        .ar-info { margin-top: 12px; }
+        .card-item.ar-card .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 13px;
+            line-height: 1.55;
+            color: #475569;
+            border-bottom: 1px dashed #eef2f8;
+        }
+        .card-item.ar-card .info-row:last-child { border-bottom: none; }
+        .card-item.ar-card .label {
+            font-weight: 500;
+            color: #7c8aa5;
+            flex-shrink: 0;
+        }
+        .card-item.ar-card .info-row span:last-child {
             text-align: right;
             word-break: break-word;
+            color: #334155;
         }
-        .section-title {
-            font-size: 24px;
-            font-weight: bold;
-            color: #1a3b8c;
-            margin: 25px 0 15px;
-            padding-bottom: 8px;
-            border-bottom: 2px solid #1a3b8c;
+        .ar-score-row { display: none !important; }
+        .card-item.ar-card .info-row.ar-quote-row {
+            display: block;
+            margin-top: 8px;
+            padding: 9px 12px;
+            border: none;
+            border-left: 3px solid #f59e0b;
+            border-radius: 10px;
+            background: #fff8eb;
+            font-size: 13px;
         }
-        .section-title.teacher-title {
-            color: #e67e22;
-            border-bottom-color: #e67e22;
+        .card-item.ar-card .info-row.ar-quote-row .label { color: #b45309; font-weight: 700; }
+        .card-item.ar-card .info-row.ar-quote-row span:last-child { display: inline; text-align: left; color: #92400e; }
+        .ar-empty {
+            display: none;
+            text-align: center;
+            padding: 46px 20px;
+            background: rgba(255,255,255,.9);
+            border: 1px dashed #cbd5e1;
+            border-radius: 18px;
+            color: #7c8aa5;
+            font-size: 15px;
+        }
+        .ar-empty.show { display: block; }
+        @media (max-width: 899px) {
+            .ar-wrap { padding: 58px 12px 40px; }
+            .ar-header { padding: 20px 18px; border-radius: 18px; gap: 12px; }
+            .ar-title { font-size: 22px; }
+            .ar-brand { width: 44px; height: 44px; border-radius: 13px; }
+            .ar-brand img { width: 30px; height: 30px; }
+            .ar-filter { padding: 12px; border-radius: 16px; }
+            .ar-tabs { width: 100%; justify-content: space-between; }
+            .ar-tab { flex: 1; padding: 8px 6px; }
+            .ar-section-title { font-size: 18px; }
         }
         @media (max-width: 480px) {
-            .page-title {
-                font-size: 24px;
-            }
-            .card-grid {
-                grid-template-columns: 1fr;
-            }
-            .card-item {
-                padding: 12px 14px;
-            }
-            .card-item .name {
-                font-size: 16px;
-            }
-            .card-item .info-row {
-                font-size: 12px;
-            }
-            .filter-section {
-                padding: 12px;
-            }
-            .search-group input {
-                font-size: 14px;
-                height: 36px;
-            }
-            .filter-group select {
-                font-size: 14px;
-                height: 36px;
-            }
-            .section-title {
-                font-size: 20px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
+            .ar-title { font-size: 20px; }
+            .ar-header-sub { font-size: 12px; }
+            .ar-video-btn { padding: 8px 14px; font-size: 13px; }
+            .card-grid { grid-template-columns: 1fr; }
+            .card-item.ar-card { padding: 15px 14px 12px; }
+            .ar-card .name { font-size: 17px; }
+            .card-item.ar-card .info-row { font-size: 12.5px; }
         }
-        @media (min-width: 768px) {
-            .filter-section {
-                flex-direction: row;
-                justify-content: space-between;
-                align-items: center;
-            }
-            .search-group input {
-                width: 250px;
-            }
+        [data-ui="new"][data-theme="dark"] .ar-header {
+            background: linear-gradient(125deg, #1e2f6b 0%, #243f92 55%, #3259b8 100%);
+            box-shadow: 0 18px 44px rgba(0,0,0,.28);
         }
+        [data-ui="new"][data-theme="dark"] .ar-filter,
+        [data-ui="new"][data-theme="dark"] .ar-empty {
+            background: rgba(27,36,58,.96) !important;
+            border-color: rgba(255,255,255,.08) !important;
+            color: #cbd5e1;
+        }
+        [data-ui="new"][data-theme="dark"] .ar-search,
+        [data-ui="new"][data-theme="dark"] .ar-tabs {
+            background: rgba(255,255,255,.06);
+            border-color: rgba(255,255,255,.1);
+        }
+        [data-ui="new"][data-theme="dark"] .ar-search input { color: #e2e8f0; }
+        [data-ui="new"][data-theme="dark"] .ar-tab { color: #94a3b8; }
+        [data-ui="new"][data-theme="dark"] .ar-tab.active { background: rgba(96,130,240,.26); color: #e2e8f0; }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card {
+            background: rgba(38,40,64,.94) !important;
+            border-color: rgba(255,255,255,.08) !important;
+            border-top-color: #6b93f5 !important;
+        }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card.ar-teacher { border-top-color: #f59e0b !important; }
+        [data-ui="new"][data-theme="dark"] .ar-card-head { border-bottom-color: rgba(255,255,255,.08); }
+        [data-ui="new"][data-theme="dark"] .ar-section-title,
+        [data-ui="new"][data-theme="dark"] .ar-card .name { color: #e4eaff !important; }
+        [data-ui="new"][data-theme="dark"] .ar-teacher .name,
+        [data-ui="new"][data-theme="dark"] .ar-teacher-head .ar-section-title { color: #fbbf24 !important; }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .info-row { border-bottom-color: rgba(255,255,255,.06); }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .info-row span:last-child,
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .info-row { color: #cbd5e1 !important; }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .label { color: #94a3b8 !important; }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .info-row.ar-quote-row { background: rgba(245,158,11,.12); }
+        [data-ui="new"][data-theme="dark"] .card-item.ar-card .info-row.ar-quote-row span:last-child { color: #fcd34d !important; }
+        [data-ui="new"][data-theme="dark"] .ar-chip, [data-ui="new"][data-theme="dark"] .ar-count {
+            background: rgba(96,130,240,.2); color: #c9d6ff;
+        }
+        [data-ui="new"][data-theme="dark"] .ar-teacher .ar-chip,
+        [data-ui="new"][data-theme="dark"] .ar-teacher-head .ar-count { background: rgba(245,158,11,.18); color: #fcd34d; }
+        [data-ui="new"][data-theme="dark"] .ar-section-icon { background: rgba(96,130,240,.2); color: #a9c4ff; }
+        [data-ui="new"][data-theme="dark"] .ar-teacher-head .ar-section-icon { background: rgba(245,158,11,.18); color: #fcd34d; }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
-    <div class="container">
-        <h1 class="page-title">个人信息卡片</h1>
-        <div class="video-entry-row">
-            <a class="video-entry-btn" href="{{ url_for('txsp') }}">▶ 视频</a>
-        </div>
-        <div class="filter-section">
-            <div class="search-group">
-                <label for="searchInput" id="searchLabel">搜索：</label>
-                <input type="text" id="searchInput" placeholder="请输入名字、首字母、完整考号或学号后两位" oninput="filterCards()">
-            </div>
-            <div class="filter-group">
-                <label for="genderFilter">检索：</label>
-                <select id="genderFilter" onchange="filterCards()">
-                    <option value="all">全部</option>
-                    <option value="男生">男生（学生）</option>
-                    <option value="女生">女生（学生）</option>
-                    <option value="老师">老师</option>
-                </select>
+<a href="{{ url_for('home') }}" class="back-arrow">←</a>
+<div class="ar-wrap">
+    <header class="ar-header">
+        <div class="ar-header-left">
+            <div class="ar-brand"><img src="/static/mzxw_2.png" alt=""></div>
+            <div>
+                <h1 class="ar-title">师生档案</h1>
+                <div class="ar-header-sub">WEEKLY NEWS · 按姓名、首字母、考号或科目快速查找</div>
             </div>
         </div>
-        <div class="section-title" id="studentTitle">学生档案</div>
-        <div class="card-grid" id="studentGrid">
-            {% for user in filtered_user_data %}
-            <div class="card-item student-card" data-name="{{ user['name'] }}" data-py="{{ name_initials(user['name']) }}" data-kaohao="{{ user['kaohao'] }}" data-gender="{{ user['gender'] }}" data-type="student" data-subject="">
-                <div class="name">{{ user['name'] }}</div>
-                <div class="info-row"><span class="label">考号：</span><span>{{ user['kaohao'] }}</span></div>
-                <div class="info-row"><span class="label">职位：</span><span>{{ user['position'] }}</span></div>
-                <div class="info-row"><span class="label">地位：</span><span>{{ user['status'] }}</span></div>
-                <div class="info-row"><span class="label">外号：</span><span>{{ user['nickname'] }}</span></div>
-                <div class="info-row"><span class="label">小学：</span><span>{{ user['primary_school'] }}</span></div>
-                <div class="info-row"><span class="label">生日：</span><span>{{ user['birthday'] }}</span></div>
-                <div class="info-row"><span class="label">事迹：</span><span>{{ user['achievement'] }}</span></div>
-                <div class="info-row"><span class="label">联系方式：</span><span>{{ user['contact'] }}</span></div>
-            </div>
-            {% endfor %}
+        <div class="ar-header-right">
+            <a class="ar-video-btn" href="{{ url_for('txsp') }}">▶ 视频</a>
         </div>
-        <div class="section-title teacher-title" id="teacherTitle">教师档案</div>
-        <div class="card-grid" id="teacherGrid">
-            {% for teacher in teacher_data %}
-            <div class="card-item teacher-card" data-name="{{ teacher['name'] }}" data-py="{{ name_initials(teacher['name']) }}" data-kaohao="" data-gender="老师" data-type="teacher" data-subject="{{ teacher['subject'] }}">
-                <div class="name">{{ teacher['name'] if teacher['name'] else '（姓名待补充）' }}</div>
-                <div class="info-row"><span class="label">所教科目：</span><span>{{ teacher['subject'] }}</span></div>
-                <div class="info-row"><span class="label">外号：</span><span>{{ teacher['nickname'] if teacher['nickname'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">职位（或地位）：</span><span>{{ teacher['position'] if teacher['position'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">（预估）年龄（2027年）：</span><span>{{ teacher['age'] if teacher['age'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">内容（10分制）：</span><span>{{ teacher['content'] if teacher['content'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">有趣程度：</span><span>{{ teacher['fun'] if teacher['fun'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">纪律：</span><span>{{ teacher['discipline'] if teacher['discipline'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">教学进度：</span><span>{{ teacher['progress'] if teacher['progress'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">学生喜爱程度：</span><span>{{ teacher['like'] if teacher['like'] else '无' }}</span></div>
-                <div class="info-row"><span class="label">名言：</span><span>{{ teacher.get('quote') if teacher.get('quote') else '无' }}</span></div>
-                <div class="info-row"><span class="label">事迹：</span><span>{{ teacher['achievement'] if teacher['achievement'] else '无' }}</span></div>
-            </div>
-            {% endfor %}
+    </header>
+
+    <div class="ar-filter">
+        <div class="ar-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="text" id="searchInput" placeholder="请输入名字、首字母、完整考号或学号后两位" oninput="filterCards()" aria-label="搜索档案">
+        </div>
+        <div class="ar-tabs" id="arTabs">
+            <button type="button" class="ar-tab active" data-filter="all">全部</button>
+            <button type="button" class="ar-tab" data-filter="男生">男生</button>
+            <button type="button" class="ar-tab" data-filter="女生">女生</button>
+            <button type="button" class="ar-tab" data-filter="老师">老师</button>
+        </div>
+        <div class="filter-group ar-select-old">
+            <label for="genderFilter">检索：</label>
+            <select id="genderFilter" onchange="filterCards(); syncTabs();">
+                <option value="all">全部</option>
+                <option value="男生">男生（学生）</option>
+                <option value="女生">女生（学生）</option>
+                <option value="老师">老师</option>
+            </select>
         </div>
     </div>
-    <script>
-        function matchPy(card, searchVal) {
-            const py = card.dataset.py || '';
-            return py.split(' ').some(item => item && item.includes(searchVal));
-        }
-        function filterCards() {
-            const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
-            const genderVal = document.getElementById('genderFilter').value;
-            if (genderVal === '老师') {
-                document.getElementById('searchInput').placeholder = '请输入名字、首字母或所教课目';
-            } else {
-                document.getElementById('searchInput').placeholder = '请输入名字、首字母、完整考号或学号后两位';
-            }
-            const studentCards = document.querySelectorAll('#studentGrid .card-item');
-            studentCards.forEach(card => {
-                const name = card.dataset.name.toLowerCase();
-                const kaohao = card.dataset.kaohao;
-                const kaohaoTail = kaohao.slice(-2);
-                const gender = card.dataset.gender;
-                let matchSearch = true;
-                let matchGender = true;
-                if (searchVal) {
-                    matchSearch = name.includes(searchVal)
-                        || matchPy(card, searchVal)
-                        || kaohao === searchVal
-                        || kaohaoTail === searchVal
-                        || (searchVal.length === 1 && kaohao.slice(-1) === searchVal);
-                }
-                if (genderVal === '老师') {
-                    matchGender = false;
-                } else if (genderVal === '男生' || genderVal === '女生') {
-                    matchGender = gender === genderVal;
-                } else {
-                    matchGender = true;
-                }
-                if (matchSearch && matchGender) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-            const teacherCards = document.querySelectorAll('#teacherGrid .card-item');
-            teacherCards.forEach(card => {
-                const name = card.dataset.name.toLowerCase();
-                const subject = card.dataset.subject.toLowerCase();
-                let matchSearch = true;
-                let matchGender = false;
-                if (searchVal) {
-                    matchSearch = name.includes(searchVal) || subject.includes(searchVal) || matchPy(card, searchVal);
-                }
-                if (genderVal === 'all' || genderVal === '老师') {
-                    matchGender = true;
-                }
-                if (matchSearch && matchGender) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-            const studentTitle = document.getElementById('studentTitle');
-            if (genderVal === '老师') {
-                studentTitle.style.display = 'none';
-                document.getElementById('studentGrid').style.display = 'none';
-            } else {
-                studentTitle.style.display = 'block';
-                document.getElementById('studentGrid').style.display = 'grid';
-            }
-            const teacherTitle = document.getElementById('teacherTitle');
-            if (genderVal === 'all' || genderVal === '老师') {
-                teacherTitle.style.display = 'block';
-                document.getElementById('teacherGrid').style.display = 'grid';
-            } else {
-                teacherTitle.style.display = 'none';
-                document.getElementById('teacherGrid').style.display = 'none';
-            }
-        }
-        document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('genderFilter').value = 'all';
-            filterCards();
+    <div class="ar-result-bar">
+        <span>共 <b id="studentCount">{{ filtered_user_data|length }}</b> 位学生 · <b id="teacherCount">{{ teacher_data|length }}</b> 位教师</span>
+        <span>支持姓名 / 首字母 / 考号 / 科目检索</span>
+    </div>
+
+    <section class="ar-section" id="studentSection">
+        <div class="ar-section-head" id="studentTitle">
+            <span class="ar-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><path d="M16 11h5M16 15h5"/></svg></span>
+            <h2 class="ar-section-title">学生档案</h2>
+            <span class="ar-count" id="studentBadge">{{ filtered_user_data|length }}</span>
+        </div>
+        <div class="card-grid" id="studentGrid">
+            {% for user in filtered_user_data %}
+            <div class="card-item student-card ar-card ar-student" data-name="{{ user['name'] }}" data-py="{{ name_initials(user['name']) }}" data-kaohao="{{ user['kaohao'] }}" data-gender="{{ user['gender'] }}" data-type="student" data-subject="">
+                <div class="ar-card-head">
+                    <div class="ar-avatar" aria-hidden="true">{{ user['name'][0] if user['name'] else '同' }}</div>
+                    <div class="ar-head-copy">
+                        <div class="ar-name-row">
+                            <span class="name">{{ user['name'] }}</span>
+                            <span class="ar-chip">{{ user['kaohao'] }}</span>
+                        </div>
+                        <div class="ar-head-sub">{{ user['gender'] }}{% if user['position'] %} · {{ user['position'] }}{% endif %}</div>
+                    </div>
+                </div>
+                <div class="ar-info">
+                    <div class="info-row"><span class="label">考号：</span><span>{{ user['kaohao'] }}</span></div>
+                    <div class="info-row"><span class="label">职位：</span><span>{{ user['position'] }}</span></div>
+                    <div class="info-row"><span class="label">地位：</span><span>{{ user['status'] }}</span></div>
+                    <div class="info-row"><span class="label">外号：</span><span>{{ user['nickname'] }}</span></div>
+                    <div class="info-row"><span class="label">小学：</span><span>{{ user['primary_school'] }}</span></div>
+                    <div class="info-row"><span class="label">生日：</span><span>{{ user['birthday'] }}</span></div>
+                    <div class="info-row"><span class="label">事迹：</span><span>{{ user['achievement'] }}</span></div>
+                    <div class="info-row"><span class="label">联系方式：</span><span>{{ user['contact'] }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="ar-section" id="teacherSection">
+        <div class="ar-section-head ar-teacher-head" id="teacherTitle">
+            <span class="ar-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 7v10M8 10h8"/></svg></span>
+            <h2 class="ar-section-title">教师档案</h2>
+            <span class="ar-count" id="teacherBadge">{{ teacher_data|length }}</span>
+        </div>
+        <div class="card-grid" id="teacherGrid">
+            {% for teacher in teacher_data %}
+            <div class="card-item teacher-card ar-card ar-teacher" data-name="{{ teacher['name'] }}" data-py="{{ name_initials(teacher['name']) }}" data-kaohao="" data-gender="老师" data-type="teacher" data-subject="{{ teacher['subject'] }}">
+                <div class="ar-card-head">
+                    <div class="ar-avatar" aria-hidden="true">{{ teacher['name'][0] if teacher['name'] else '师' }}</div>
+                    <div class="ar-head-copy">
+                        <div class="ar-name-row">
+                            <span class="name">{{ teacher['name'] if teacher['name'] else '（姓名待补充）' }}</span>
+                            {% if teacher['subject'] %}<span class="ar-chip">{{ teacher['subject'] }}</span>{% endif %}
+                        </div>
+                        <div class="ar-head-sub">{{ teacher['subject'] if teacher['subject'] else '教师' }} · 教师档案</div>
+                    </div>
+                </div>
+                <div class="ar-scores">
+                    <div class="ar-score" data-score="{{ teacher['content'] }}"><span class="ar-score-label">内容</span><span class="ar-score-bar"><i></i></span><span class="ar-score-num">{{ teacher['content'] or '—' }}</span></div>
+                    <div class="ar-score" data-score="{{ teacher['fun'] }}"><span class="ar-score-label">有趣程度</span><span class="ar-score-bar"><i></i></span><span class="ar-score-num">{{ teacher['fun'] or '—' }}</span></div>
+                    <div class="ar-score" data-score="{{ teacher['discipline'] }}"><span class="ar-score-label">纪律</span><span class="ar-score-bar"><i></i></span><span class="ar-score-num">{{ teacher['discipline'] or '—' }}</span></div>
+                    <div class="ar-score" data-score="{{ teacher['progress'] }}"><span class="ar-score-label">教学进度</span><span class="ar-score-bar"><i></i></span><span class="ar-score-num">{{ teacher['progress'] or '—' }}</span></div>
+                    <div class="ar-score" data-score="{{ teacher['like'] }}"><span class="ar-score-label">学生喜爱</span><span class="ar-score-bar"><i></i></span><span class="ar-score-num">{{ teacher['like'] or '—' }}</span></div>
+                </div>
+                <div class="ar-info">
+                    <div class="info-row"><span class="label">所教科目：</span><span>{{ teacher['subject'] }}</span></div>
+                    <div class="info-row"><span class="label">外号：</span><span>{{ teacher['nickname'] if teacher['nickname'] else '无' }}</span></div>
+                    <div class="info-row"><span class="label">职位（或地位）：</span><span>{{ teacher['position'] if teacher['position'] else '无' }}</span></div>
+                    <div class="info-row"><span class="label">（预估）年龄（2027年）：</span><span>{{ teacher['age'] if teacher['age'] else '无' }}</span></div>
+                    <div class="info-row ar-score-row"><span class="label">内容（10分制）：</span><span>{{ teacher['content'] if teacher['content'] else '无' }}</span></div>
+                    <div class="info-row ar-score-row"><span class="label">有趣程度：</span><span>{{ teacher['fun'] if teacher['fun'] else '无' }}</span></div>
+                    <div class="info-row ar-score-row"><span class="label">纪律：</span><span>{{ teacher['discipline'] if teacher['discipline'] else '无' }}</span></div>
+                    <div class="info-row ar-score-row"><span class="label">教学进度：</span><span>{{ teacher['progress'] if teacher['progress'] else '无' }}</span></div>
+                    <div class="info-row ar-score-row"><span class="label">学生喜爱程度：</span><span>{{ teacher['like'] if teacher['like'] else '无' }}</span></div>
+                    <div class="info-row ar-quote-row"><span class="label">名言：</span><span>{{ teacher.get('quote') if teacher.get('quote') else '无' }}</span></div>
+                    <div class="info-row"><span class="label">事迹：</span><span>{{ teacher['achievement'] if teacher['achievement'] else '无' }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="ar-empty" id="arEmpty">没有找到匹配的档案，换个关键词试试～</div>
+</div>
+<script>
+    function matchPy(card, searchVal) {
+        const py = card.dataset.py || '';
+        return py.split(' ').some(item => item && item.includes(searchVal));
+    }
+    function syncTabs() {
+        const val = document.getElementById('genderFilter').value;
+        document.querySelectorAll('#arTabs .ar-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.filter === val);
         });
-    </script>
+    }
+    function filterCards() {
+        const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
+        const genderVal = document.getElementById('genderFilter').value;
+        document.getElementById('searchInput').placeholder = genderVal === '老师'
+            ? '请输入名字、首字母或所教课目'
+            : '请输入名字、首字母、完整考号或学号后两位';
+        let studentShown = 0;
+        document.querySelectorAll('#studentGrid .card-item').forEach(card => {
+            const name = (card.dataset.name || '').toLowerCase();
+            const kaohao = card.dataset.kaohao || '';
+            const kaohaoTail = kaohao.slice(-2);
+            const gender = card.dataset.gender;
+            let matchSearch = true;
+            let matchGender = true;
+            if (searchVal) {
+                matchSearch = name.includes(searchVal)
+                    || matchPy(card, searchVal)
+                    || kaohao === searchVal
+                    || kaohaoTail === searchVal
+                    || (searchVal.length === 1 && kaohao.slice(-1) === searchVal);
+            }
+            if (genderVal === '老师') {
+                matchGender = false;
+            } else if (genderVal === '男生' || genderVal === '女生') {
+                matchGender = gender === genderVal;
+            }
+            const show = matchSearch && matchGender;
+            card.style.display = show ? '' : 'none';
+            if (show) studentShown++;
+        });
+        let teacherShown = 0;
+        document.querySelectorAll('#teacherGrid .card-item').forEach(card => {
+            const name = (card.dataset.name || '').toLowerCase();
+            const subject = (card.dataset.subject || '').toLowerCase();
+            let matchSearch = true;
+            let matchGender = (genderVal === 'all' || genderVal === '老师');
+            if (searchVal) {
+                matchSearch = name.includes(searchVal) || subject.includes(searchVal) || matchPy(card, searchVal);
+            }
+            const show = matchSearch && matchGender;
+            card.style.display = show ? '' : 'none';
+            if (show) teacherShown++;
+        });
+        const showStudents = genderVal !== '老师';
+        const showTeachers = (genderVal === 'all' || genderVal === '老师');
+        document.getElementById('studentSection').style.display = showStudents ? '' : 'none';
+        document.getElementById('teacherSection').style.display = showTeachers ? '' : 'none';
+        document.getElementById('studentCount').textContent = studentShown;
+        document.getElementById('teacherCount').textContent = teacherShown;
+        document.getElementById('studentBadge').textContent = studentShown;
+        document.getElementById('teacherBadge').textContent = teacherShown;
+        document.getElementById('arEmpty').classList.toggle('show', studentShown === 0 && teacherShown === 0);
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.ar-score').forEach(row => {
+            const v = parseFloat(row.dataset.score);
+            const pct = isNaN(v) ? 0 : Math.max(0, Math.min(10, v)) * 10;
+            const bar = row.querySelector('.ar-score-bar i');
+            if (bar) bar.style.width = pct + '%';
+        });
+        document.querySelectorAll('#arTabs .ar-tab').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.getElementById('genderFilter').value = btn.dataset.filter;
+                syncTabs();
+                filterCards();
+            });
+        });
+        document.getElementById('genderFilter').value = 'all';
+        syncTabs();
+        filterCards();
+    });
+</script>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, filtered_user_data=filtered_user_data, teacher_data=teacher_data, dark_mode_css=dark_mode_css, name_initials=name_initials)
@@ -5456,9 +6290,9 @@ def xian():
     <button class="xian-btn yy" onclick="window.open('https://example.com/', '_blank')">英语网站</button>
     <button class="xian-btn ls" onclick="window.open('https://example.com/', '_blank')">历史网站</button>
     <button class="xian-btn boring" onclick="window.open('https://ysnb.com.cn', '_blank')">无聊</button>
-    <button class="xian-btn bilibili" onclick="window.open('https://www.bilibili.com/', '_blank')">bilibili小约翰可汗</button>
-    <button class="xian-btn bilibili" onclick="window.open('https://www.example.com/', '_blank')">小约翰可汗知识库</button>
-    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页时钟</button>
+    <button class="xian-btn bilibili" onclick="window.open('https://example.com/', '_blank')">bilibili小约翰可汗</button>
+    <button class="xian-btn bilibili" onclick="window.open('https://example.com/', '_blank')">小约翰可汗知识库</button>
+    <button class="xian-btn wysz" onclick="window.open('https://example.com/', '_blank')">网页十中，啊不，时钟</button>
 </body>
 </html>
 ''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css)
@@ -5975,6 +6809,7 @@ def user():
     is_hidden = privacy_settings.get(login_kaohao, False)
     dark_mode = get_user_dark_mode(login_kaohao)
     dark_mode_css = get_dark_mode_css(dark_mode)
+    ui_version = get_user_ui_version(login_kaohao)
     perm_active = perm_system_active()
     perm = current_permission() if perm_active else 3
     perm_name = PERM_LEVEL_NAMES.get(perm, '一权限') if perm_active else ''
@@ -6153,6 +6988,29 @@ def user():
             border-radius: 2px;
             background: #1a3b8c;
             display: inline-block;
+        }
+        .pc-ui-row {
+            padding: 14px 0 2px;
+            border-top: 1px solid rgba(26,59,140,0.08);
+        }
+        .pc-ui-btns { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .pc-ui-btn {
+            flex: 1; min-width: 120px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(26,59,140,0.12);
+            background: rgba(255,255,255,0.9);
+            color: #46577d;
+            font-size: 13.5px; font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: 0.18s;
+        }
+        .pc-ui-btn:hover { border-color: #3b82f6; color: #1a3b8c; }
+        .pc-ui-btn.active {
+            background: linear-gradient(125deg, #1e3a8a, #3b82f6);
+            color: #fff; border-color: transparent;
+            box-shadow: 0 6px 16px rgba(37,99,235,0.22);
         }
         .pc-row {
             display: flex;
@@ -6373,6 +7231,14 @@ def user():
                     </label>
                 </div>
             </form>
+            <div class="pc-ui-row">
+                <div class="pc-row-label">界面版本</div>
+                <div class="pc-row-desc">新版：全站统一现代视觉；旧版：恢复原有经典界面</div>
+                <form action="{{ url_for('user_ui_version') }}" method="post" class="pc-ui-btns">
+                    <button type="submit" name="version" value="new" class="pc-ui-btn {{ 'active' if ui_version == 'new' else '' }}">✨ 新版界面{% if ui_version == 'new' %}（当前）{% endif %}</button>
+                    <button type="submit" name="version" value="old" class="pc-ui-btn {{ 'active' if ui_version == 'old' else '' }}">📄 旧版界面{% if ui_version == 'old' %}（当前）{% endif %}</button>
+                </form>
+            </div>
         </div>
 
         <div class="pc-card">
@@ -6483,10 +7349,20 @@ def user():
     </div>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt, blocked_popups=blocked_popup_items)
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, login_name=login_name, is_hidden=is_hidden, is_public=is_public, is_teacher=is_teacher, dark_mode_css=dark_mode_css, dark_mode=dark_mode, perm_active=perm_active, perm_name=perm_name, perm_desc=perm_desc, avatar_char=avatar_char, account_text=account_text, has_feedback_access=has_feedback_access, my_feedback=my_feedback, my_feedback_total=my_feedback_total, latest_update=latest_update, update_excerpt=update_excerpt, blocked_popups=blocked_popup_items, ui_version=ui_version)
+
+@app.route('/user/ui_version', methods=['POST'])
+@login_required
+def user_ui_version():
+    """个人中心切换全站新版 / 旧版界面。"""
+    login_kaohao = session.get('login_kaohao', '')
+    ver = 'old' if (request.form.get('version') or '').strip() == 'old' else 'new'
+    ui_version_pref[login_kaohao] = ver
+    append_state_event('ui_version', kaohao=login_kaohao, version=ver)
+    return redirect(url_for('user'))
 
 
-# ====================== 更新日志页面（V2.5.5） ======================
+# ====================== 更新日志页面（V2.5.4-beta.2） ======================
 @app.route('/update_log')
 @login_required
 def changelog():
@@ -6665,8 +7541,8 @@ def changelog():
                     <form class="cl-form" method="post" action="{{ url_for('changelog_action') }}" enctype="multipart/form-data">
                         <input type="hidden" name="act" value="add">
                         <div class="row2">
-                            <label>版本号（如 v2.5.5）<input type="text" name="version" placeholder="v2.5.5"></label>
-                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.5 更新提示"></label>
+                            <label>版本号（如 v2.5.4-beta.2）<input type="text" name="version" placeholder="v2.5.4-beta.2"></label>
+                            <label>标题（可选）<input type="text" name="title" placeholder="每周新闻 V2.5.4-beta.2 更新提示"></label>
                         </div>
                         <label>更新内容（支持换行）<textarea name="content" rows="6" required placeholder="写入最近一次更新提示的内容…"></textarea></label>
                         <label>更新日志图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
@@ -8559,185 +9435,228 @@ def more():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>每周新闻</title>
+    <title>更多功能 - 每周新闻</title>
     <link href="{{ bootstrap_css }}" rel="stylesheet">
     <link rel="icon" href="/static/mzxw_2.png" type="image/png">
     <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
             min-height: 100vh;
             display: flex;
             flex-direction: column;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            background: linear-gradient(135deg, #eef4ff 0%, #e6efff 48%, #f4f7ff 100%);
         }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        .more-topbar {
+            width: 100%;
+            padding: 14px 26px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            background: rgba(255,255,255,0.72);
+            border-bottom: 1px solid rgba(26,59,140,0.08);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
-        .more-wrap {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 18px;
-            padding: 80px 20px 50px;
+        .more-brand {
+            display: inline-flex; align-items: center; gap: 10px;
+            font-size: 15px; font-weight: 800; color: #172f66;
+            text-decoration: none !important;
         }
-        .back-arrow {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 28px;
-            line-height: 1;
-            color: #1a3b8c;
-            cursor: pointer;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
-            touch-action: manipulation;
+        .more-brand img { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
+        .more-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+        .more-nav a {
+            display: inline-flex; align-items: center;
+            padding: 7px 14px; border-radius: 11px;
+            background: rgba(255,255,255,0.78);
+            border: 1px solid rgba(26,59,140,0.09);
+            color: #46577d; font-size: 13.5px; font-weight: 600;
+            text-decoration: none !important;
+            transition: 0.18s;
         }
-        .back-arrow:active {
-            background: rgba(26,59,140,0.15);
+        .more-nav a:hover { background: #eaf0ff; color: #1a3b8c; transform: translateY(-1px); }
+        .more-stage {
+            flex: 1; width: 100%; max-width: 1040px;
+            margin: 0 auto; padding: 34px 24px 44px;
+        }
+        .more-hero {
+            position: relative; overflow: hidden;
+            border-radius: 24px; padding: 32px 36px 28px;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
+            box-shadow: 0 18px 44px rgba(29,78,216,0.22);
+            margin-bottom: 24px;
+        }
+        .more-hero::before {
+            content: ""; position: absolute;
+            width: 260px; height: 260px; right: -70px; top: -120px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+        .more-eyebrow {
+            position: relative;
+            font-size: 12px; font-weight: 700; letter-spacing: 2px;
+            color: rgba(255,255,255,0.72);
         }
         .page-title {
-            font-size: 32px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
-            margin: 0 0 4px;
+            position: relative;
+            font-size: 30px; font-weight: 800; color: #fff;
+            margin: 8px 0 8px; line-height: 1.35;
         }
         .perm-badge {
-            display: inline-block;
-            padding: 5px 16px;
-            border-radius: 20px;
-            background: #eef2ff;
-            color: #1a3b8c;
-            font-size: 14px;
-            font-weight: 600;
-            margin-top: -8px;
+            position: relative;
+            display: inline-block; padding: 5px 13px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.24);
+            color: #fff; font-size: 12.5px; font-weight: 600;
         }
+        .more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
         .menu-btn {
-            width: 100%;
-            max-width: 320px;
-            height: 56px;
-            font-size: 18px;
-            font-weight: bold;
-            border: none;
-            border-radius: 16px;
-            background: #1a3b8c;
-            color: white;
-            cursor: pointer;
-            transition: 0.2s;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+            width: 100%; min-height: 158px; padding: 22px;
+            text-align: left;
+            border: 1px solid rgba(26,59,140,0.09);
+            border-radius: 20px;
+            background: rgba(255,255,255,0.94);
+            box-shadow: 0 8px 26px rgba(26,59,140,0.07);
+            cursor: pointer; font-family: inherit;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
             touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
         }
-        .menu-btn:active {
-            transform: scale(0.97);
-            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        .menu-btn:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 36px rgba(26,59,140,0.13);
+            border-color: rgba(26,59,140,0.2);
         }
-        .menu-btn.locked {
-            background: #8a9bb8;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        .menu-btn:active { transform: scale(0.98); }
+        .menu-btn-icon {
+            width: 44px; height: 44px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            background: #e9f0ff; color: #1d4ed8; flex-shrink: 0;
         }
+        .menu-btn-icon svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .menu-btn.tile-photo .menu-btn-icon { background: #e8f7f0; color: #0f9d6e; }
+        .menu-btn.tile-upload .menu-btn-icon { background: #fff3e6; color: #d97706; }
+        .menu-btn.tile-app .menu-btn-icon { background: #f1ecff; color: #7c3aed; }
+        .menu-btn.tile-xian .menu-btn-icon { background: #ffeef2; color: #db2777; }
+        .menu-btn.tile-history .menu-btn-icon { background: #e6f7f7; color: #0d9488; }
+        .menu-btn-title { font-size: 18px; font-weight: 800; color: #172f66; line-height: 1.35; }
+        .menu-btn-desc { display: block; margin-top: 5px; font-size: 12.5px; color: #7c8aa5; line-height: 1.5; }
+        .menu-btn-arrow { position: absolute; right: 20px; bottom: 18px; font-size: 18px; color: #a8b7d4; transition: transform 0.2s, color 0.2s; }
+        .menu-btn:hover .menu-btn-arrow { transform: translateX(3px); color: #1d4ed8; }
+        .menu-btn.locked { opacity: 0.75; }
+        .menu-btn.locked .menu-btn-icon { background: #f0f2f7; color: #98a5bc; }
         .perm-mask {
-            position: fixed;
-            inset: 0;
+            position: fixed; inset: 0;
             background: rgba(0,0,0,0.45);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            z-index: 99999;
+            display: none; align-items: center; justify-content: center;
+            padding: 20px; z-index: 99999;
         }
         .perm-mask.show { display: flex; }
         .perm-dialog {
-            background: #fff;
-            border-radius: 16px;
-            max-width: 340px;
-            width: 100%;
-            padding: 26px 22px;
-            text-align: center;
+            background: #fff; border-radius: 18px; max-width: 340px; width: 100%;
+            padding: 26px 22px; text-align: center;
             box-shadow: 0 14px 44px rgba(0,0,0,0.25);
         }
-        .perm-dialog h3 {
-            margin: 0 0 10px;
-            font-size: 19px;
-            font-weight: 700;
-            color: #e74c3c;
-        }
-        .perm-dialog p {
-            margin: 0 0 20px;
-            font-size: 15px;
-            color: #333;
-            line-height: 1.7;
-        }
+        .perm-dialog h3 { margin: 0 0 10px; font-size: 19px; font-weight: 700; color: #e74c3c; }
+        .perm-dialog p { margin: 0 0 20px; font-size: 15px; color: #333; line-height: 1.7; }
         .perm-dialog button {
-            width: 100%;
-            height: 44px;
-            border: none;
-            border-radius: 10px;
-            background: #1a3b8c;
-            color: #fff;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
+            width: 100%; height: 44px; border: none; border-radius: 12px;
+            background: #1a3b8c; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
         }
         .perm-dialog button:active { transform: scale(0.97); }
-        @media (max-width: 480px) {
-            .more-wrap {
-                padding: 70px 15px 40px;
-                gap: 15px;
-            }
-            .back-arrow {
-                font-size: 24px;
-                top: 12px;
-                left: 12px;
-                padding: 4px 10px;
-            }
-            .page-title {
-                font-size: 26px;
-            }
-            .menu-btn {
-                height: 50px;
-                font-size: 16px;
-                max-width: 280px;
-            }
+        {% if dark_mode %}
+        body { background: linear-gradient(135deg, #0f172a 0%, #16213c 55%, #1a2746 100%); }
+        .more-topbar { background: rgba(27,36,58,0.86); border-color: rgba(255,255,255,0.08); }
+        .more-brand { color: #eef2ff; }
+        .more-nav a { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.08); color: #cbd5e1; }
+        .more-nav a:hover { background: #2c3a5e; color: #fff; }
+        .menu-btn { background: rgba(27,36,58,0.96); border-color: rgba(255,255,255,0.08); box-shadow: 0 18px 50px rgba(0,0,0,0.42); }
+        .menu-btn-title { color: #eef2ff; }
+        .menu-btn-desc { color: #9aa3b8; }
+        {% endif %}
+        @media (max-width: 820px) { .more-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 560px) {
+            .more-topbar { padding: 12px 16px; }
+            .more-stage { padding: 20px 14px 34px; }
+            .more-hero { padding: 24px 22px 22px; }
+            .page-title { font-size: 25px; }
+            .more-grid { grid-template-columns: 1fr; gap: 14px; }
+            .menu-btn { min-height: 120px; padding: 18px; }
         }
     </style>
     {{ dark_mode_css|safe }}
 </head>
 <body>
-    <a href="{{ url_for('home') }}" class="back-arrow">←</a>
-    <div class="more-wrap">
-        <div class="page-title">更多功能</div>
-        {% if perm_active %}<div class="perm-badge">当前权限：{{ perm_name }}</div>{% endif %}
-        {% if perm >= 3 %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('txsp') }}'">视频</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('txzp') }}'">照片</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('upload_page') }}'">文件与反馈</button>
-        {% else %}
-        <button class="menu-btn locked" onclick="showNoPerm()">视频 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">照片 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">文件与反馈 🔒</button>
-        {% endif %}
-        {% if perm >= 2 %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('mzxw_download') }}'">软件下载</button>
-        <button class="menu-btn" onclick="location.href='{{ url_for('xian') }}'">闲得慌</button>
-        {% else %}
-        <button class="menu-btn locked" onclick="showNoPerm()">软件下载 🔒</button>
-        <button class="menu-btn locked" onclick="showNoPerm()">闲得慌 🔒</button>
-        {% endif %}
-        {% if can_history %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('history_admin') }}'">历史背诵 · 数据管理</button>
-        {% endif %}
+    <div class="more-topbar">
+        <a href="{{ url_for('home') }}" class="more-brand"><img src="/static/mzxw_2.png" alt="" onerror="this.style.display='none'">每周新闻</a>
+        <div class="more-nav">
+            <a href="{{ url_for('home') }}">主页</a>
+            <a href="{{ url_for('user') }}">个人中心</a>
+            <a href="{{ url_for('changelog') }}">更新日志</a>
+        </div>
+    </div>
+    <div class="more-stage">
+        <div class="more-hero">
+            <div class="more-eyebrow">MORE FEATURES</div>
+            <div class="page-title">更多功能</div>
+            {% if perm_active %}<span class="perm-badge">当前权限：{{ perm_name }}</span>{% endif %}
+        </div>
+        <div class="more-grid">
+            {% if perm >= 3 %}
+            <button class="menu-btn" onclick="location.href='{{ url_for('txsp') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>
+                <span class="menu-btn-title">视频</span><span class="menu-btn-desc">浏览视频内容</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn tile-photo" onclick="location.href='{{ url_for('txzp') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg></span>
+                <span class="menu-btn-title">照片</span><span class="menu-btn-desc">查看相册与照片</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn tile-upload" onclick="location.href='{{ url_for('upload_page') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+                <span class="menu-btn-title">文件与反馈</span><span class="menu-btn-desc">上传文件、提交意见</span><span class="menu-btn-arrow">→</span>
+            </button>
+            {% else %}
+            <button class="menu-btn locked" onclick="showNoPerm()">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>
+                <span class="menu-btn-title">视频 🔒</span><span class="menu-btn-desc">需要更高权限</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn locked" onclick="showNoPerm()">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg></span>
+                <span class="menu-btn-title">照片 🔒</span><span class="menu-btn-desc">需要更高权限</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn locked" onclick="showNoPerm()">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+                <span class="menu-btn-title">文件与反馈 🔒</span><span class="menu-btn-desc">需要更高权限</span><span class="menu-btn-arrow">→</span>
+            </button>
+            {% endif %}
+            {% if perm >= 2 %}
+            <button class="menu-btn tile-app" onclick="location.href='{{ url_for('mzxw_download') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg></span>
+                <span class="menu-btn-title">软件下载</span><span class="menu-btn-desc">获取客户端程序</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn tile-xian" onclick="location.href='{{ url_for('xian') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2h5c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/><path d="M9 19h6m-5 2h4"/></svg></span>
+                <span class="menu-btn-title">闲得慌</span><span class="menu-btn-desc">轻松一下的小功能</span><span class="menu-btn-arrow">→</span>
+            </button>
+            {% else %}
+            <button class="menu-btn locked" onclick="showNoPerm()">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg></span>
+                <span class="menu-btn-title">软件下载 🔒</span><span class="menu-btn-desc">需要更高权限</span><span class="menu-btn-arrow">→</span>
+            </button>
+            <button class="menu-btn locked" onclick="showNoPerm()">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2h5c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/><path d="M9 19h6m-5 2h4"/></svg></span>
+                <span class="menu-btn-title">闲得慌 🔒</span><span class="menu-btn-desc">需要更高权限</span><span class="menu-btn-arrow">→</span>
+            </button>
+            {% endif %}
+            {% if can_history %}
+            <button class="menu-btn tile-history" onclick="location.href='{{ url_for('history_admin') }}'">
+                <span class="menu-btn-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg></span>
+                <span class="menu-btn-title">历史背诵 · 数据管理</span><span class="menu-btn-desc">管理与导出历史记录</span><span class="menu-btn-arrow">→</span>
+            </button>
+            {% endif %}
+        </div>
     </div>
     <div class="perm-mask" id="permMask" onclick="if(event.target===this)hideNoPerm()">
         <div class="perm-dialog">
@@ -8747,17 +9666,12 @@ def more():
         </div>
     </div>
     <script>
-        function showNoPerm() {
-            document.getElementById('permMask').classList.add('show');
-        }
-        function hideNoPerm() {
-            document.getElementById('permMask').classList.remove('show');
-        }
+        function showNoPerm() { document.getElementById('permMask').classList.add('show'); }
+        function hideNoPerm() { document.getElementById('permMask').classList.remove('show'); }
     </script>
 </body>
 </html>
-''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode_css=dark_mode_css, perm=perm, perm_name=perm_name, perm_active=perm_active, can_history=can_history)
-
+''', bootstrap_css=bootstrap_css, bg_color=bg_color, dark_mode=dark_mode, dark_mode_css=dark_mode_css, perm=perm, perm_name=perm_name, perm_active=perm_active, can_history=can_history)
 
 @app.route('/home')
 @login_required
@@ -8870,104 +9784,269 @@ def home():
             display: flex;
             flex-direction: column;
             font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
-            background-size: 400% 400%;
-            animation: gradientBG 10s ease infinite;
+            background: #f5f8ff;
+            background-image:
+                radial-gradient(circle at 14% 16%, rgba(59, 130, 246, 0.11), transparent 36%),
+                radial-gradient(circle at 88% 10%, rgba(99, 102, 241, 0.10), transparent 34%),
+                linear-gradient(180deg, #f8faff 0%, #eef3fc 100%);
+            background-attachment: fixed;
         }
         @keyframes gradientBG {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
-        .navbar-custom {
-            background: #333;
-            padding: 12px 20px;
+        /* 顶部栏：浅色毛玻璃，与客户端标题栏自然衔接 */
+        .home-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
             display: flex;
-            justify-content: flex-end;
-            gap: 15px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 28px;
+            background: rgba(255, 255, 255, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(26, 59, 140, 0.08);
+            box-shadow: 0 8px 24px rgba(26, 59, 140, 0.04);
+            flex-shrink: 0;
+        }
+        html.sidebar-collapsed .home-topbar { padding-left: 68px; }
+        .home-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #17336f;
+            font-weight: 800;
+            font-size: 17px;
+            letter-spacing: 0.3px;
+            text-decoration: none !important;
+            white-space: nowrap;
+        }
+        .home-brand img {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            object-fit: cover;
+            box-shadow: 0 4px 12px rgba(26, 59, 140, 0.18);
+        }
+        .home-brand-sub {
+            font-size: 11.5px;
+            font-weight: 500;
+            color: #8b99b4;
+            margin-left: 2px;
+        }
+        .home-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
             flex-wrap: wrap;
         }
-        .navbar-custom a {
-            color: white;
-            text-decoration: none;
-            padding: 8px 16px;
-            border-radius: 6px;
-            transition: 0.2s;
-            font-size: 15px;
+        .home-nav a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #46577d;
+            text-decoration: none !important;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(26, 59, 140, 0.09);
+            transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.18s;
             touch-action: manipulation;
         }
-        .navbar-custom a:active {
-            background: rgba(255,255,255,0.2);
+        .home-nav a:hover {
+            background: #eaf0ff;
+            color: #1a3b8c;
+            border-color: rgba(26, 59, 140, 0.18);
+            transform: translateY(-1px);
         }
-        .container-center {
+        .home-nav a:active { transform: scale(0.97); }
+        .home-nav a.nav-changelog { color: #1a3b8c; }
+        .home-stage {
             flex: 1;
+            width: 100%;
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 34px 24px 40px;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            align-items: center;
-            gap: 20px;
-            padding: 30px 20px;
+            gap: 24px;
+        }
+        .home-hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 24px;
+            padding: 34px 36px 30px;
+            color: #fff;
+            background: linear-gradient(125deg, #1e3a8a 0%, #2455c4 52%, #3b82f6 100%);
+            box-shadow: 0 18px 44px rgba(29, 78, 216, 0.22);
+        }
+        .home-hero::before, .home-hero::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .home-hero::before {
+            width: 280px; height: 280px;
+            right: -70px; top: -120px;
+            background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(255,255,255,0) 70%);
+        }
+        .home-hero::after {
+            width: 190px; height: 190px;
+            right: 130px; bottom: -120px;
+            background: radial-gradient(circle, rgba(147,197,253,0.22), rgba(147,197,253,0) 70%);
+        }
+        .home-hero-eyebrow {
+            position: relative;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: rgba(255, 255, 255, 0.72);
         }
         .welcome-text {
-            font-size: 32px;
-            font-weight: bold;
-            color: #1a3b8c;
-            text-align: center;
+            position: relative;
+            font-size: 31px;
+            font-weight: 800;
+            color: #fff;
+            text-align: left;
             word-break: break-all;
+            margin: 8px 0 10px;
+            line-height: 1.4;
         }
-        .menu-btn {
+        .home-hero-sub {
+            position: relative;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.84);
+            line-height: 1.7;
+        }
+        .home-badge-row {
+            position: relative;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .teacher-badge, .public-badge, .perm-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 13px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            margin: 0;
+        }
+        .public-badge { background: rgba(20, 184, 166, 0.28); }
+        .home-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+        }
+        .home-tile {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 12px;
             width: 100%;
-            max-width: 320px;
-            height: 56px;
-            font-size: 18px;
-            font-weight: bold;
-            border: none;
-            border-radius: 16px;
-            background: #1a3b8c;
-            color: white;
+            min-height: 172px;
+            padding: 22px 22px 20px;
+            text-align: left;
+            border: 1px solid rgba(26, 59, 140, 0.09);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 8px 26px rgba(26, 59, 140, 0.07);
             cursor: pointer;
-            transition: 0.2s;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            font-family: inherit;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
         }
-        .menu-btn:active {
-            transform: scale(0.97);
-            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        .home-tile:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 36px rgba(26, 59, 140, 0.13);
+            border-color: rgba(26, 59, 140, 0.2);
+        }
+        .home-tile:active { transform: scale(0.98); }
+        .home-tile-icon {
+            width: 46px; height: 46px;
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            background: #e9f0ff;
+            color: #1d4ed8;
+            flex-shrink: 0;
+        }
+        .home-tile-icon svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .home-tile.tile-card .home-tile-icon { background: #e8f7f0; color: #0f9d6e; }
+        .home-tile.tile-more .home-tile-icon { background: #f1ecff; color: #7c3aed; }
+        .home-tile-copy { display: block; flex: 1; min-width: 0; }
+        .home-tile-title {
+            display: block;
+            font-size: 19px;
+            font-weight: 800;
+            color: #172f66;
+            line-height: 1.35;
+        }
+        .home-tile-desc {
+            display: block;
+            margin-top: 6px;
+            font-size: 13px;
+            color: #7c8aa5;
+            line-height: 1.55;
+        }
+        .home-tile-arrow {
+            position: absolute;
+            right: 20px; bottom: 18px;
+            font-size: 19px;
+            color: #a8b7d4;
+            transition: transform 0.2s, color 0.2s;
+        }
+        .home-tile:hover .home-tile-arrow { transform: translateX(3px); color: #1d4ed8; }
+        .home-tile.locked { opacity: 0.75; }
+        .home-tile.locked .home-tile-icon { background: #f0f2f7; color: #98a5bc; }
+        .home-actions {
+            display: flex;
+            justify-content: flex-end;
         }
         .btn-logout {
-            margin-top: 5px;
-            padding: 12px 30px;
-            background: #e74c3c;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 16px;
-            cursor: pointer;
-            transition: 0.2s;
-            touch-action: manipulation;
-            width: 100%;
-            max-width: 320px;
-        }
-        .btn-logout:active {
-            transform: scale(0.97);
-        }
-        .footer-custom {
-            background: #333;
-            color: #aaa;
-            text-align: center;
-            padding: 15px 20px;
+            padding: 10px 22px;
+            background: rgba(255, 255, 255, 0.85);
+            color: #b3414b;
+            border: 1px solid rgba(231, 76, 60, 0.2);
+            border-radius: 12px;
             font-size: 14px;
-            border-top: 1px solid #444;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s, border-color 0.18s, transform 0.18s;
+            touch-action: manipulation;
+        }
+        .btn-logout:hover { background: #fff2f2; border-color: rgba(231, 76, 60, 0.35); }
+        .btn-logout:active { transform: scale(0.97); }
+        .home-footer {
+            background: rgba(255, 255, 255, 0.68);
+            color: #8b98b0;
+            text-align: center;
+            padding: 14px 20px;
+            font-size: 12.5px;
+            border-top: 1px solid rgba(26, 59, 140, 0.08);
             width: 100%;
             flex-shrink: 0;
         }
-        .footer-custom a {
-            color: #aaa;
+        .home-footer a {
+            color: #8b98b0;
             text-decoration: none;
         }
-        .footer-custom a:hover {
-            color: #fff;
+        .home-footer a:hover {
+            color: #1a3b8c;
             text-decoration: underline;
         }
         .teacher-badge {
@@ -9271,9 +10350,14 @@ def home():
         .hs-close:hover { background: #dde6ff; }
         .hs-close:active { transform: scale(0.93); }
         .hs-perm {
-            margin: 0 18px 8px;
+            display: inline-block;
+            margin: 0 18px 12px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #eaf0ff;
+            color: #1a3b8c;
             font-size: 12px;
-            color: #6b7280;
+            font-weight: 600;
         }
         .hs-group {
             padding: 9px 10px 11px;
@@ -9332,7 +10416,12 @@ def home():
         }
         .hs-item:hover { background: #eef2ff; color: #1a3b8c; }
         .hs-item:active { transform: scale(0.985); }
-        .hs-item.active { background: #1a3b8c; color: #fff; font-weight: 700; }
+        .hs-item.active {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+        }
         .hs-item.locked { color: #96a3b7; }
         .hs-item.locked:hover { background: #f3f5f9; color: #8a9bb8; }
         .hs-lock { font-size: 12px; line-height: 1; flex-shrink: 0; }
@@ -9345,19 +10434,19 @@ def home():
             width: 44px;
             height: 44px;
             border: none;
-            border-radius: 12px;
-            background: #1a3b8c;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
             color: #fff;
             font-size: 20px;
             line-height: 1;
             cursor: pointer;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 6px 18px rgba(26, 59, 140, 0.32);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
             transition: 0.15s;
             font-family: inherit;
         }
-        .sidebar-fab:hover { background: #2249a8; }
+        .sidebar-fab:hover { background: linear-gradient(135deg, #2446a6, #3474eb); }
         .sidebar-fab:active { transform: scale(0.94); }
         html.sidebar-collapsed .sidebar-fab { display: flex; }
         .sidebar-backdrop { display: none; }
@@ -9373,17 +10462,39 @@ def home():
         .hs-title::before, .hs-level::before { background: #c9d6ff; }
         .hs-close { background: #33334d; color: #dbe4ff; }
         .hs-close:hover { background: #414166; }
-        .hs-perm, .hs-desc { color: #9aa3b8; }
+        .hs-perm { background: rgba(96, 130, 240, 0.2); color: #c9d6ff; }
+        .hs-desc { color: #9aa3b8; }
         .hs-group { border-top-color: rgba(255,255,255,0.07); }
         .hs-group.locked .hs-level { color: #707a94; }
         .hs-group.locked .hs-level::before { background: #5b647d; }
         .hs-item { color: #d5d9e6; }
         .hs-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
-        .hs-item.active { background: #2f4fa8; color: #fff; }
+        .hs-item.active { background: linear-gradient(135deg, #2c4ba8, #3b62d0); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.28); }
         .hs-item.locked { color: #7a839b; }
         .hs-item.locked:hover { background: rgba(255,255,255,0.04); color: #8b94ac; }
         .home-sidebar::-webkit-scrollbar-thumb { background: #4a506e; }
         .home-sidebar:hover::-webkit-scrollbar-thumb { background: #5d6488; }
+        .home-topbar { background: rgba(24, 26, 44, 0.88); border-bottom-color: rgba(255,255,255,0.08); box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
+        .home-brand { color: #e4eaff; }
+        .home-brand-sub { color: #8b97b8; }
+        .home-nav a { background: rgba(255,255,255,0.06); color: #cbd5f0; border-color: rgba(255,255,255,0.09); }
+        .home-nav a:hover { background: rgba(255,255,255,0.12); color: #fff; }
+        .home-nav a.nav-changelog { color: #c9d6ff; }
+        .home-hero { background: linear-gradient(125deg, #1e2f6b 0%, #243f92 55%, #3259b8 100%); box-shadow: 0 18px 44px rgba(0,0,0,0.28); }
+        .home-hero-sub { color: rgba(230, 238, 255, 0.82); }
+        .home-tile { background: rgba(38, 40, 64, 0.94); border-color: rgba(255,255,255,0.08); box-shadow: 0 8px 26px rgba(0,0,0,0.22); }
+        .home-tile:hover { border-color: rgba(120, 150, 255, 0.36); box-shadow: 0 16px 36px rgba(0,0,0,0.3); }
+        .home-tile-icon { background: rgba(96, 130, 240, 0.18); color: #a9c4ff; }
+        .home-tile.tile-card .home-tile-icon, .home-tile.tile-more .home-tile-icon { background: rgba(96, 130, 240, 0.18); color: #a9c4ff; }
+        .home-tile.locked .home-tile-icon { background: rgba(255,255,255,0.06); color: #7a839b; }
+        .home-tile-title { color: #e4eaff; }
+        .home-tile-desc { color: #9aa5c2; }
+        .home-tile-arrow { color: #7683a5; }
+        .btn-logout { background: rgba(255,255,255,0.06); color: #f0a8a8; border-color: rgba(239,120,120,0.24); }
+        .btn-logout:hover { background: rgba(239,120,120,0.12); }
+        .home-footer { background: rgba(20, 22, 38, 0.58); color: #8b93aa; border-top-color: rgba(255,255,255,0.06); }
+        .home-footer a { color: #8b93aa; }
+        .home-footer a:hover { color: #c9d6ff; }
         {% endif %}
         @media (max-width: 899px) {
             html:not(.sidebar-collapsed) body { padding-left: 0; }
@@ -9395,33 +10506,32 @@ def home():
                 z-index: 1002;
             }
             html:not(.sidebar-collapsed) .sidebar-backdrop { display: block; }
+            .home-topbar { padding: 10px 16px 10px 66px; }
+            html:not(.sidebar-collapsed) .home-topbar { padding-left: 16px; }
+            .home-brand-sub { display: none; }
+            .home-stage { padding: 22px 16px 28px; gap: 18px; }
+            .home-hero { padding: 26px 22px 24px; border-radius: 20px; }
+            .welcome-text { font-size: 24px; }
+            .home-grid { grid-template-columns: 1fr; gap: 12px; }
+            .home-tile {
+                min-height: 96px;
+                flex-direction: row;
+                align-items: center;
+                gap: 14px;
+                padding: 16px 18px;
+            }
+            .home-tile-copy { flex: 1; min-width: 0; }
+            .home-tile-title { font-size: 17px; }
+            .home-tile-arrow { position: static; }
         }
         @media (max-width: 480px) {
-            .navbar-custom {
-                padding: 10px 15px;
-                gap: 10px;
-            }
-            .navbar-custom a {
-                font-size: 13px;
-                padding: 6px 12px;
-            }
-            .welcome-text {
-                font-size: 24px;
-            }
-            .menu-btn {
-                height: 50px;
-                font-size: 16px;
-                max-width: 280px;
-            }
-            .btn-logout {
-                font-size: 14px;
-                max-width: 280px;
-                padding: 10px 20px;
-            }
-            .footer-custom {
-                font-size: 12px;
-                padding: 12px 15px;
-            }
+            .home-brand { font-size: 15px; }
+            .home-nav { gap: 5px; }
+            .home-nav a { font-size: 12.5px; padding: 6px 10px; }
+            .home-hero { padding: 22px 18px; }
+            .welcome-text { font-size: 21px; }
+            .home-hero-sub { font-size: 13px; }
+            .home-footer { font-size: 11.5px; padding: 12px 15px; }
         }
     </style>
     {{ dark_mode_css|safe }}
@@ -9461,37 +10571,90 @@ def home():
         </div>
         {% endfor %}
     </aside>
-    <div class="navbar-custom">
-        {% if show_admin %}
-        <a href="{{ url_for('admin') }}">管理</a>
-        {% endif %}
-        <a href="{{ url_for('user') }}">个人中心</a>
-        <a href="{{ url_for('changelog') }}" class="nav-changelog">更新日志</a>
-    </div>
-    <div class="container-center">
-        <div class="welcome-text">
-            {{ welcome_msg }}
-            {% if is_teacher %}
-            <span class="teacher-badge">老师</span>
+    <header class="home-topbar">
+        <a class="home-brand" href="{{ url_for('home') }}">
+            <img src="/static/mzxw_2.png" alt="">
+            <span>每周新闻</span>
+            <span class="home-brand-sub">班级网站</span>
+        </a>
+        <nav class="home-nav">
+            {% if show_admin %}
+            <a href="{{ url_for('admin') }}">管理</a>
             {% endif %}
-            {% if is_public %}
-            <span class="public-badge">公共账号</span>
+            <a href="{{ url_for('user') }}">个人中心</a>
+            <a href="{{ url_for('changelog') }}" class="nav-changelog">更新日志</a>
+        </nav>
+    </header>
+    <main class="home-stage">
+        <section class="home-hero">
+            <div class="home-hero-eyebrow">WEEKLY NEWS · 每周新闻</div>
+            <div class="welcome-text">
+                {{ welcome_msg }}
+                {% if is_teacher %}
+                <span class="teacher-badge">老师</span>
+                {% endif %}
+                {% if is_public %}
+                <span class="public-badge">公共账号</span>
+                {% endif %}
+            </div>
+            <div class="home-hero-sub">从这里进入本期新闻、查看师生档案，或探索更多功能。</div>
+            {% if perm_active %}
+            <div class="home-badge-row"><span class="perm-badge">当前权限：{{ perm_name }}</span></div>
             {% endif %}
+        </section>
+        <section class="home-grid">
+            <button type="button" class="home-tile tile-news" onclick="location.href='{{ url_for('news') }}'">
+                <span class="home-tile-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H4z"/><path d="M17 8h3v11H4"/><path d="M7 9h7M7 13h7M7 17h4"/></svg>
+                </span>
+                <span class="home-tile-copy">
+                    <span class="home-tile-title">《每周新闻》</span>
+                    <span class="home-tile-desc">阅读最新一期每周新闻内容</span>
+                </span>
+                <span class="home-tile-arrow" aria-hidden="true">→</span>
+            </button>
+            {% if perm >= 3 %}
+            <button type="button" class="home-tile tile-card" onclick="location.href='{{ url_for('card') }}'">
+                <span class="home-tile-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M15 9h4M15 13h4"/></svg>
+                </span>
+                <span class="home-tile-copy">
+                    <span class="home-tile-title">师生档案</span>
+                    <span class="home-tile-desc">按姓名、首字母或考号查找档案</span>
+                </span>
+                <span class="home-tile-arrow" aria-hidden="true">→</span>
+            </button>
+            {% else %}
+            <button type="button" class="home-tile tile-card locked" onclick="showNoPerm()">
+                <span class="home-tile-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M15 9h4M15 13h4"/></svg>
+                </span>
+                <span class="home-tile-copy">
+                    <span class="home-tile-title">师生档案 🔒</span>
+                    <span class="home-tile-desc">无权限，请联系管理员</span>
+                </span>
+                <span class="home-tile-arrow" aria-hidden="true">→</span>
+            </button>
+            {% endif %}
+            <button type="button" class="home-tile tile-more" onclick="location.href='{{ url_for('more') }}'">
+                <span class="home-tile-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </span>
+                <span class="home-tile-copy">
+                    <span class="home-tile-title">更多功能</span>
+                    <span class="home-tile-desc">照片、视频、文件与下载等入口</span>
+                </span>
+                <span class="home-tile-arrow" aria-hidden="true">→</span>
+            </button>
+        </section>
+        <div class="home-actions">
+            <button type="button" class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
         </div>
-        {% if perm_active %}<div class="perm-badge">当前权限：{{ perm_name }}</div>{% endif %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('news') }}'">《每周新闻》</button>
-        {% if perm >= 3 %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('card') }}'">师生档案</button>
-        {% else %}
-        <button class="menu-btn locked" onclick="showNoPerm()">师生档案 🔒</button>
-        {% endif %}
-        <button class="menu-btn" onclick="location.href='{{ url_for('more') }}'">更多功能</button>
-        <button class="btn-logout" onclick="location.href='{{ url_for('logout') }}'">退出登录</button>
-    </div>
+    </main>
     {% if show_icp %}
-    <div class="footer-custom">
+    <footer class="home-footer">
         粤ICP备00000000号 &nbsp;|&nbsp; <a href="http://beian.miit.gov.cn" target="_blank">http://beian.miit.gov.cn</a>
-    </div>
+    </footer>
     {% endif %}
     {% if update_popup %}
     <div class="update-mask show" id="updateMask" onclick="if(event.target===this){closeUpdatePopup();}">
