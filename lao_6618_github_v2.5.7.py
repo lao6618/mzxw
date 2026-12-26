@@ -910,10 +910,10 @@ html[data-ui="old"].sidebar-collapsed .home-topbar { padding-left: 68px !importa
 [data-ui="old"] .login-title { color: #1a3b8c !important; text-align: center !important; font-size: 34px !important; margin-bottom: 20px !important; }
 [data-ui="old"] .lp-field label { display: none !important; }
 [data-ui="old"] .lp-field { margin-bottom: 14px !important; }
-[data-ui="old"] .lp-back { font-size: 24px !important; padding: 4px 10px !important; border-radius: 8px !important; background: transparent !important; border: none !important; box-shadow: none !important; }
-[data-ui="old"] .warning-text { background: transparent !important; border: none !important; padding: 0 !important; color: #e74c3c !important; text-align: center !important; }
-[data-ui="old"] .lp-tip { background: transparent !important; border: none !important; padding: 0 !important; color: #e67e22 !important; text-align: center !important; }
-[data-ui="old"] .teacher-link { background: transparent !important; border: none !important; color: #e67e22 !important; text-decoration: underline !important; font-size: 14px !important; }
+[data-ui="old"] .lp-back { font-size: 24px !important; padding: 4px 10px !important; border-radius: 8px !important; background: transparent !important; border: none !important; box-shadow: none !important; color: #e67e22 !important; font-weight: 400 !important; }
+[data-ui="old"] .warning-text { background: transparent !important; border: none !important; padding: 0 !important; color: #e74c3c !important; text-align: center !important; font-weight: 400 !important; }
+[data-ui="old"] .lp-tip { background: transparent !important; border: none !important; padding: 0 !important; color: #e67e22 !important; text-align: center !important; font-weight: 400 !important; }
+[data-ui="old"] .teacher-link { background: transparent !important; border: none !important; color: #e67e22 !important; text-decoration: underline !important; font-size: 14px !important; font-weight: 400 !important; }
 [data-ui="old"] .btn-submit { background: #1a3b8c !important; box-shadow: none !important; border-radius: 10px !important; }
 [data-ui="old"] .more-topbar, [data-ui="old"] .more-eyebrow,
 [data-ui="old"] .menu-btn-icon, [data-ui="old"] .menu-btn-desc,
@@ -1226,10 +1226,14 @@ _ACCESS_LOG_ROUTE_NAMES = {
     '/admin/popup': '弹窗管理',
     '/admin/popup/action': '弹窗管理·保存操作',
     '/admin/access_log': '访问日志',
+    '/admin/access_log/action': '访问日志·管理操作',
+    '/admin/primary_students': '小学同学名单',
+    '/admin/primary_students/action': '小学同学名单·管理操作',
     '/admin/op_pass': '操作口令管理',
     '/api/popup_seen': '弹窗·已读上报',
     '/api/popup_block': '弹窗·屏蔽设置',
     '/user/popup_unblock': '个人中心·启用弹窗',
+    '/user/ui_version': '个人中心·切换界面版本',
     '/get_all_user_passwords': '密码管理·获取全部密码',
     '/get_user_password': '密码管理·获取单个密码',
     '/do_ban': '封禁管理·封禁账号',
@@ -1256,6 +1260,24 @@ def _access_log_desc(method, path):
         return 'IP管理·解除封禁'
     return f"{action} 未知页面（{path}）"
 
+_ACCESS_LOG_LINE_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) - \[([^\]]+)\] (.*?) - (.+)$')
+
+def parse_access_log_line(line):
+    """解析 access.log 的一行记录，返回 time/ip/who/name/kaohao/desc；非记录行返回 None。"""
+    m = _ACCESS_LOG_LINE_RE.match((line or '').strip())
+    if not m:
+        return None
+    who = m.group(3).strip()
+    who_m = re.match(r'^(.*)\(([^()]+)\)$', who)
+    return {
+        'time': m.group(1),
+        'ip': m.group(2).strip(),
+        'who': who,
+        'name': who_m.group(1).strip() if who_m else who,
+        'kaohao': who_m.group(2).strip() if who_m else '',
+        'desc': m.group(4).strip(),
+    }
+
 @app.before_request
 def log_request():
     method = request.method
@@ -1271,6 +1293,7 @@ def log_request():
 # ====================== 安全与限流模块 ======================
 
 ip_ban_list = []
+access_log_hidden_ips = []     # 访问日志中不显示这些 IP 的记录（不影响封禁与登录）
 ip_request_records = {}
 ip_admin_warn_count = {}
 ip_captcha_fail_count = {}
@@ -1583,6 +1606,25 @@ user_data = [
 ]
 
 hidden_users = ["10000000052", "10000000053", "10000000054"]
+# 小学同学名单：每项含 name / middle_kaohao / primary_kaohao / password 等储存信息。
+# 名单中的学生（按 middle_kaohao 匹配）一律不显示在师生档案的同学列表中，类似 hidden_users。
+# 小学考号格式 280000XX（XX 为两位座号），由超级管理员在「小学同学」管理页维护。
+primary_school_students = [
+    {"id": 1, "name": "小学同学甲", "middle_kaohao": "10000000001", "primary_kaohao": "10000001", "password": ""},
+    {"id": 2, "name": "小学同学乙", "middle_kaohao": "10000000002", "primary_kaohao": "10000002", "password": ""},
+]
+next_primary_student_id = 3
+
+
+def primary_hidden_kaohao():
+    """返回小学同学名单里对应的中学考号集合，用于同学列表过滤。"""
+    out = set()
+    for item in primary_school_students:
+        kh = str(item.get('middle_kaohao') or '').strip()
+        if kh:
+            out.add(kh)
+    return out
+
 privacy_settings = {}
 
 teacher_data = [
@@ -1936,6 +1978,7 @@ def load_state_log():
     """启动时回放 log.txt：恢复密码、OP、封禁、隐私、深色模式、反馈、更新日志。"""
     global next_feedback_id, next_update_log_id, update_github_enabled, next_admin_popup_id, notice_2027_image
     global admin_pass_enabled, admin_pass_value, ui_version_pref
+    global access_log_hidden_ips, primary_school_students, next_primary_student_id
     if not os.path.exists(STATE_LOG_PATH):
         return
     applied = 0
@@ -2051,6 +2094,7 @@ def load_state_log():
                                 'content': clamp_popup_content(event.get('content', '')),
                                 'image': clamp_popup_image(event.get('image', '')),
                                 'times': _ptimes,
+                                'targets': parse_popup_targets(event.get('targets', [])),
                                 'time': event.get('time', ''),
                                 'author': event.get('author', ''),
                             })
@@ -2073,6 +2117,8 @@ def load_state_log():
                                     _ptimes = parse_admin_popup_times(event.get('times'), default=item.get('times', 1))
                                     if _ptimes is not None:
                                         item['times'] = _ptimes
+                                if 'targets' in event:
+                                    item['targets'] = parse_popup_targets(event.get('targets'))
                                 break
                     elif etype == 'popup_del':
                         pid = int(event.get('id', 0))
@@ -2137,6 +2183,45 @@ def load_state_log():
                         _vkh = str(event.get('kaohao') or '')
                         if _vkh:
                             ui_version_pref[_vkh] = 'old' if event.get('version') == 'old' else 'new'
+                    elif etype == 'access_log_ip_cfg':
+                        _ip = str(event.get('ip') or '').strip()
+                        if _ip:
+                            if event.get('value', True):
+                                if _ip not in access_log_hidden_ips:
+                                    access_log_hidden_ips.append(_ip)
+                            elif _ip in access_log_hidden_ips:
+                                access_log_hidden_ips.remove(_ip)
+                    elif etype == 'primary_student_add':
+                        try:
+                            _sid = int(event.get('id', 0))
+                        except (TypeError, ValueError):
+                            _sid = 0
+                        if _sid > 0 and not any(x.get('id') == _sid for x in primary_school_students):
+                            primary_school_students.append({
+                                'id': _sid,
+                                'name': str(event.get('name') or ''),
+                                'middle_kaohao': str(event.get('middle_kaohao') or ''),
+                                'primary_kaohao': str(event.get('primary_kaohao') or ''),
+                                'password': str(event.get('password') or ''),
+                            })
+                            next_primary_student_id = max(next_primary_student_id, _sid + 1)
+                    elif etype == 'primary_student_edit':
+                        try:
+                            _sid = int(event.get('id', 0))
+                        except (TypeError, ValueError):
+                            _sid = 0
+                        for _item in primary_school_students:
+                            if _item.get('id') == _sid:
+                                for _fld in ('name', 'middle_kaohao', 'primary_kaohao', 'password'):
+                                    if _fld in event:
+                                        _item[_fld] = str(event.get(_fld) or '')
+                                break
+                    elif etype == 'primary_student_del':
+                        try:
+                            _sid = int(event.get('id', 0))
+                        except (TypeError, ValueError):
+                            _sid = 0
+                        primary_school_students[:] = [x for x in primary_school_students if x.get('id') != _sid]
                     else:
                         continue
                     applied += 1
@@ -2164,6 +2249,8 @@ def write_state_snapshot():
         append_state_event('dark', kaohao=kh, value=value)
     for pk, lvl in user_permissions.items():
         append_state_event('perm', key=pk, value=lvl)
+    for _ps in primary_school_students:
+        append_state_event('primary_student_add', **_ps)
 
 # ====================== 更新日志（V2.5.4-beta.2） ======================
 GITHUB_RELEASES_REPO = 'lao6618/mzxw'
@@ -2207,6 +2294,28 @@ def parse_admin_popup_times(raw, default=1):
     if 1 <= val <= ADMIN_POPUP_MAX_TIMES:
         return val
     return None
+
+
+def parse_popup_targets(raw):
+    """解析弹窗定向用户：支持逗号/中文逗号/分号/换行/空格分隔，空表示所有用户。"""
+    if raw is None or raw == '':
+        return []
+    if isinstance(raw, (list, tuple, set)):
+        parts = []
+        for item in raw:
+            parts.extend(re.split(r'[,，;；\s]+', str(item or '')))
+    else:
+        parts = re.split(r'[,，;；\s]+', str(raw))
+    out = []
+    seen = set()
+    for p in parts:
+        p = str(p or '').strip()[:64]
+        if p and p not in seen:
+            seen.add(p)
+            out.append(p)
+            if len(out) >= 200:
+                break
+    return out
 
 
 def clamp_popup_content(text):
@@ -4614,8 +4723,9 @@ def card():
     login_name = session.get('login_name', '')
     login_kaohao = session.get('login_kaohao', '')
     filtered_user_data = []
+    _primary_hidden = primary_hidden_kaohao()
     for user in user_data:
-        if user['kaohao'] in hidden_users:
+        if user['kaohao'] in hidden_users or user['kaohao'] in _primary_hidden:
             continue
         if privacy_settings.get(user['kaohao'], False):
             if user['kaohao'] == login_kaohao or is_super_admin():
@@ -9725,6 +9835,9 @@ def home():
         _pid = str(_item.get('id', ''))
         if _pid and _pid in _blocked_popup_map_cur:
             continue
+        _targets = parse_popup_targets(_item.get('targets', []))
+        if _targets and login_kaohao not in _targets:
+            continue
         _pkey = admin_popup_key(_item)
         _ptimes = parse_admin_popup_times(_item.get('times', 1), default=1)
         if _ptimes is None:
@@ -11044,6 +11157,10 @@ def admin_popup():
         .pm-item { border: 1px solid #e5e9f2; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fbfcff; }
         .pm-item-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #1a3b8c; }
         .pm-item-head span { font-size: 12px; color: #888; font-weight: 400; }
+        .pm-target-tag {
+            display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 6px;
+            background: #fff3e0; color: #b45309; font-size: 12px; word-break: break-all;
+        }
         .pm-content { font-size: 13px; color: #444; line-height: 1.75; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
         .pm-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: flex-start; }
         .pm-btn {
@@ -11136,6 +11253,7 @@ def admin_popup():
                     <label>弹窗图片（可选，最大 1MB，支持 jpg/png/gif/webp/bmp）<input type="file" name="image_file" accept="image/*"></label>
                     <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="1" required></label>
                     <label>弹窗内容（支持换行，最多 10000 字，超出部分会被自动截断）<textarea name="content" rows="5" maxlength="10000" required placeholder="写入要弹出的内容…"></textarea></label>
+                    <label>指定用户（可选，填考号或 teacher_姓名，多个用逗号/换行分隔；留空表示所有用户可见）<textarea name="targets" rows="2" placeholder="留空 = 所有人可见"></textarea></label>
                     <div><button type="submit" class="pm-btn">保存并添加</button></div>
                 </form>
             </div>
@@ -11151,6 +11269,7 @@ def admin_popup():
                     <span>{{ e.time }}{% if e.author %} · {{ e.author }}{% endif %} · 显示 {% if e.get('times', 1) == -1 %}无限次{% else %}{{ e.get('times', 1) }} 次{% endif %}</span>
                 </div>
                 <div class="pm-content">{{ e.content }}</div>
+                {% if e.get('targets') %}<div class="pm-target-tag">仅指定用户可见：{{ e.targets|join('、') }}</div>{% endif %}
                 {% if e.get('image') %}
                 <img src="{{ e.image }}" alt="" class="no-zoom" style="max-width:180px;max-height:110px;border-radius:8px;margin-top:6px;display:block;object-fit:contain;background:#f1f4fa;" onerror="this.style.display='none'">
                 {% endif %}
@@ -11180,6 +11299,7 @@ def admin_popup():
                             {% endif %}
                             <label>显示次数（-1 表示无限次，1~100 次，不能为 0）<input type="number" name="times" min="-1" max="100" step="1" value="{{ e.get('times', 1) }}" required></label>
                             <label>弹窗内容（支持换行，最多 10000 字）<textarea name="content" rows="5" maxlength="10000" required>{{ e.content }}</textarea></label>
+                            <label>指定用户（可选，填考号或 teacher_姓名，多个用逗号/换行分隔；留空表示所有用户可见）<textarea name="targets" rows="2" placeholder="留空 = 所有人可见">{{ (e.get('targets') or [])|join('、') }}</textarea></label>
                             <div><button type="submit" class="pm-btn small">保存修改</button></div>
                         </form>
                     </details>
@@ -11247,6 +11367,7 @@ def admin_popup_action():
                 next_admin_popup_id += 1
                 entry = {
                     'id': new_id, 'title': title, 'content': content, 'image': new_img, 'times': times,
+                    'targets': parse_popup_targets(request.form.get('targets')),
                     'time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
                     'author': author,
                 }
@@ -11276,10 +11397,11 @@ def admin_popup_action():
                 target['content'] = content
                 target['image'] = image
                 target['times'] = times
+                target['targets'] = parse_popup_targets(request.form.get('targets'))
                 target['time'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 target['author'] = author
                 append_state_event('popup_edit', id=pid, title=title, content=content, image=image, times=times,
-                                   time=target['time'], author=author)
+                                   targets=target['targets'], time=target['time'], author=author)
                 if image != old_img:
                     remove_benditupian_image(old_img)
                 msg = 'edited'
@@ -11783,6 +11905,7 @@ def admin():
         {% if can_manage_perm %}
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_op') }}'">权限管理</button>
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_ip') }}'">IP管理</button>
+        <button class="admin-btn" onclick="location.href='{{ url_for('admin_primary_students') }}'">小学同学</button>
         {% if show_op_pass %}
         <button class="admin-btn" onclick="location.href='{{ url_for('admin_op_pass') }}'">操作口令</button>
         {% endif %}
@@ -11805,17 +11928,88 @@ def admin_access_log():
     try:
         with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
             raw_lines = [ln.rstrip('\r\n') for ln in f if ln.strip()]
-        # 只保留日志记录行（排除异常堆栈等续行），再取最新 500 条
+        # 只保留日志记录行（排除异常堆栈等续行）
         _log_records = [ln for ln in raw_lines if re.match(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', ln)]
         if _log_records:
             raw_lines = _log_records
     except Exception:
         raw_lines = []
-    total = len(raw_lines)
-    latest = list(reversed(raw_lines[-500:]))
-    rows = ''.join('<div class="al-line">%s</div>' % html_escape(ln) for ln in latest)
-    if not rows:
-        rows = '<div class="al-empty">暂无访问日志</div>'
+    load_ip_ban_list()
+    _banned = set(ip_ban_list)
+    _hidden = set(access_log_hidden_ips)
+    _is_super = is_super_admin()
+    _view = (request.args.get('view') or '').strip()
+    _action_url = url_for('admin_access_log_action', view=_view) if _view == 'login_ips' else url_for('admin_access_log_action')
+    parsed = []
+    for ln in raw_lines:
+        rec = parse_access_log_line(ln)
+        if not rec:
+            continue
+        if rec['ip'] in _banned or rec['ip'] in _hidden:
+            continue
+        parsed.append(rec)
+    total = len(parsed)
+    latest = list(reversed(parsed[-500:]))
+
+    def _ip_actions(ip):
+        ip_e = html_escape(ip, quote=True)
+        btns = ('<form class="al-inline" method="post" action="%s" data-confirm="确定不在访问日志中显示该 IP 的记录吗？">'
+                '<input type="hidden" name="act" value="hide_ip"><input type="hidden" name="ip" value="%s">'
+                '<button type="submit" class="al-btn ghost">隐藏此IP</button></form>') % (_action_url, ip_e)
+        if _is_super:
+            btns += ('<form class="al-inline" method="post" action="%s" data-confirm="确定封禁该 IP 吗？封禁后该 IP 无法访问网站，且日志不再显示其记录。">'
+                     '<input type="hidden" name="act" value="ban_ip"><input type="hidden" name="ip" value="%s">'
+                     '<button type="submit" class="al-btn danger">封禁IP</button></form>') % (_action_url, ip_e)
+        return btns
+
+    log_rows = ''.join(
+        '<div class="al-line"><span class="al-time">%s</span> <span class="al-ip">[%s]</span> '
+        '<span class="al-who">%s</span> - <span class="al-desc">%s</span><span class="al-ops">%s</span></div>'
+        % (html_escape(r['time']), html_escape(r['ip']), html_escape(r['who']),
+           html_escape(r['desc']), _ip_actions(r['ip'])) for r in latest)
+    if not log_rows:
+        log_rows = '<div class="al-empty">暂无访问日志</div>'
+
+    # 一键汇总：所有登录用户使用过的 IP（扫描全部日志，排除已封禁/已隐藏 IP）
+    user_ips = {}
+    for rec in parsed:
+        if not rec['kaohao'] or rec['kaohao'] == '未登录':
+            continue
+        kh = rec['kaohao']
+        info = user_ips.setdefault(kh, {'name': rec['name'], 'ips': {}})
+        if rec['name'] and rec['name'] != '未登录':
+            info['name'] = rec['name']
+        ipinfo = info['ips'].setdefault(rec['ip'], {'count': 0, 'last': ''})
+        ipinfo['count'] += 1
+        if rec['time'] >= ipinfo['last']:
+            ipinfo['last'] = rec['time']
+    login_views = []
+    for kh in sorted(user_ips.keys()):
+        info = user_ips[kh]
+        for ip, ipinfo in sorted(info['ips'].items(), key=lambda kv: kv[1]['last'], reverse=True):
+            login_views.append({'kaohao': kh, 'name': info['name'], 'ip': ip,
+                                'count': ipinfo['count'], 'last': ipinfo['last']})
+    login_rows = ''.join(
+        '<div class="al-line"><span class="al-time">%s</span> <span class="al-who">%s（%s）</span> '
+        '<span class="al-ip">[%s]</span> · %s 次<span class="al-ops">%s</span></div>'
+        % (html_escape(v['last']), html_escape(v['name']), html_escape(v['kaohao']),
+           html_escape(v['ip']), v['count'], _ip_actions(v['ip'])) for v in login_views)
+    if not login_rows:
+        login_rows = '<div class="al-empty">暂无登录 IP 记录</div>'
+
+    hidden_html = ''
+    for hip in access_log_hidden_ips:
+        hidden_html += ('<form class="al-inline" method="post" action="%s">'
+                        '<input type="hidden" name="act" value="unhide_ip"><input type="hidden" name="ip" value="%s">'
+                        '<button type="submit" class="al-btn ghost">%s × 恢复显示</button></form>') % (
+            _action_url, html_escape(hip, quote=True), html_escape(hip))
+    if _view == 'login_ips':
+        rows = login_rows
+        note = '共 %d 条登录 IP 记录（按用户汇总，最新在最上面）。已自动排除已封禁 IP 与被隐藏 IP。' % len(login_views)
+    else:
+        rows = log_rows
+        note = '共 %d 条，显示最新 %d 条（最新在最上面）。已自动排除已封禁 IP %d 个与被隐藏 IP 的记录。' % (
+            total, len(latest), len(_banned))
     return render_template_string('''
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -11844,11 +12038,18 @@ def admin_access_log():
         .al-wrap { max-width: 980px; margin: 0 auto; }
         .al-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
         .al-title { font-size: 24px; font-weight: 700; color: #1a3b8c; margin: 0; }
+        .al-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .al-refresh {
             padding: 8px 16px; border-radius: 10px; background: #1a3b8c; color: #fff;
-            text-decoration: none; font-size: 14px; font-weight: 600;
+            text-decoration: none; font-size: 14px; font-weight: 600; display: inline-block;
         }
+        .al-refresh.ghost { background: #eef2ff; color: #1a3b8c; }
         .al-note { font-size: 13px; color: #6b778c; margin-bottom: 12px; line-height: 1.6; }
+        .al-hidden {
+            background: #fff; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;
+            display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+            box-shadow: 0 4px 16px rgba(26,59,140,0.08); font-size: 13px; color: #55617a;
+        }
         .al-card {
             background: #fff; border-radius: 14px; padding: 14px;
             box-shadow: 0 8px 26px rgba(26,59,140,0.10);
@@ -11858,19 +12059,29 @@ def admin_access_log():
             font-size: 12.5px;
             line-height: 1.65;
             color: #24324a;
-            padding: 6px 8px;
+            padding: 8px 8px;
             border-bottom: 1px solid #eef2f8;
             word-break: break-all;
-            white-space: pre-wrap;
-            user-select: text;
+            display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
         }
+        .al-ip { color: #1a3b8c; font-weight: 700; }
+        .al-desc { color: #55617a; }
+        .al-ops { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; padding-left: 10px; }
+        .al-inline { display: inline; margin: 0; }
+        .al-btn {
+            border: none; border-radius: 7px; padding: 4px 10px; font-size: 12px;
+            cursor: pointer; font-family: inherit; white-space: nowrap;
+        }
+        .al-btn.danger { background: #e74c3c; color: #fff; }
+        .al-btn.ghost { background: #eef2ff; color: #1a3b8c; }
         .al-line:nth-child(odd) { background: #f8faff; }
         .al-empty { text-align: center; color: #8a94a6; padding: 24px 10px; font-size: 14px; }
         @media (max-width: 520px) {
             body { padding: 64px 10px 30px; }
             .back-arrow { font-size: 24px; top: 12px; left: 10px; }
             .al-title { font-size: 20px; }
-            .al-line { font-size: 11.5px; padding: 5px 6px; }
+            .al-line { font-size: 11.5px; padding: 6px; }
+            .al-ops { margin-left: 0; width: 100%; padding-left: 0; }
         }
     </style>
     {{ dark_mode_css|safe }}
@@ -11880,14 +12091,47 @@ def admin_access_log():
     <div class="al-wrap">
         <div class="al-head">
             <h1 class="al-title">访问日志</h1>
-            <a class="al-refresh" href="{{ url_for('admin_access_log') }}">刷新</a>
+            <div class="al-tools">
+                <a class="al-refresh ghost" href="{{ url_for('admin_access_log') }}">刷新日志</a>
+                <a class="al-refresh" href="{{ url_for('admin_access_log', view='login_ips') }}">一键显示用户登录过的 IP</a>
+            </div>
         </div>
-        <div class="al-note">共 {{ total }} 条，显示最新 {{ shown }} 条（最新在最上面）。</div>
+        <div class="al-note">{{ note }}</div>
+        {% if hidden_html %}
+        <div class="al-hidden"><span>已隐藏的 IP（不显示其访问记录）：</span>{{ hidden_html|safe }}</div>
+        {% endif %}
         <div class="al-card">{{ rows|safe }}</div>
     </div>
 </body>
 </html>
-''', dark_mode_css=dark_mode_css, rows=rows, total=total, shown=len(latest))
+''', dark_mode_css=dark_mode_css, rows=rows, note=note, hidden_html=hidden_html)
+
+
+@app.route('/admin/access_log/action', methods=['POST'])
+@login_required
+@require_admin_pass
+def admin_access_log_action():
+    if not can_access_admin():
+        return render_no_perm()
+    act = (request.form.get('act') or '').strip()
+    ip = (request.form.get('ip') or '').strip()
+    _v = (request.args.get('view') or '').strip()
+    _next = url_for('admin_access_log', view=_v) if _v else url_for('admin_access_log')
+    if not ip or len(ip) > 64:
+        return redirect(_next)
+    if act == 'ban_ip':
+        if not is_super_admin():
+            return render_no_perm()
+        ban_ip(ip)
+    elif act == 'hide_ip':
+        if ip not in access_log_hidden_ips:
+            access_log_hidden_ips.append(ip)
+            append_state_event('access_log_ip_cfg', ip=ip, value=True)
+    elif act == 'unhide_ip':
+        if ip in access_log_hidden_ips:
+            access_log_hidden_ips.remove(ip)
+            append_state_event('access_log_ip_cfg', ip=ip, value=False)
+    return redirect(_next)
 
 
 @app.route('/admin/op_pass', methods=['GET', 'POST'])
@@ -12213,6 +12457,192 @@ def admin_add_ip():
         ips = [ip.strip() for ip in ip_text.split('\n') if ip.strip()]
         ban_ips(ips)
     return redirect(url_for('admin_ip'))
+
+
+@app.route('/admin/primary_students')
+@login_required
+def admin_primary_students():
+    if not is_super_admin():
+        return render_no_perm()
+    kaohao = session.get('login_kaohao', '')
+    dark_mode = get_user_dark_mode(kaohao)
+    dark_mode_css = get_dark_mode_css(dark_mode)
+    msg_map = {
+        'added': '已添加小学同学', 'edited': '已保存修改',
+        'deleted': '已删除', 'invalid': '请填写姓名后再保存',
+    }
+    msg = msg_map.get((request.args.get('msg') or '').strip(), '')
+    _act_url = url_for('admin_primary_students_action')
+    rows = ''
+    for idx, s in enumerate(primary_school_students, 1):
+        _id = html_escape(str(s.get('id', '')), quote=True)
+        _name = html_escape(s.get('name', ''), quote=True)
+        _mk = html_escape(s.get('middle_kaohao', ''), quote=True)
+        _pk = html_escape(s.get('primary_kaohao', ''), quote=True)
+        _pwd = html_escape(s.get('password', ''), quote=True)
+        rows += '''
+        <div class="ps-item">
+            <div class="ps-head"><b>%d. %s</b><span>中学考号：%s · 小学考号：%s</span></div>
+            <div class="ps-meta">密码：%s</div>
+            <div class="ps-actions">
+                <details class="ps-edit"><summary>编辑</summary>
+                    <form class="ps-form" method="post" action="%s">
+                        <input type="hidden" name="act" value="edit"><input type="hidden" name="id" value="%s">
+                        <label>姓名<input type="text" name="name" value="%s" required></label>
+                        <label>中学考号<input type="text" name="middle_kaohao" value="%s"></label>
+                        <label>小学考号<input type="text" name="primary_kaohao" value="%s"></label>
+                        <label>密码<input type="text" name="password" value="%s"></label>
+                        <div><button type="submit" class="ps-btn small">保存修改</button></div>
+                    </form>
+                </details>
+                <form class="ps-inline" method="post" action="%s" data-confirm="确定删除这条小学同学记录吗？">
+                    <input type="hidden" name="act" value="del"><input type="hidden" name="id" value="%s">
+                    <button type="submit" class="ps-btn danger small">删除</button>
+                </form>
+            </div>
+        </div>''' % (idx, _name, _mk or '未填写', _pk or '未填写', _pwd or '未填写',
+                     _act_url, _id, _name, _mk, _pk, _pwd, _act_url, _id)
+    if not rows:
+        rows = '<div class="ps-empty">名单为空，暂无小学同学信息。</div>'
+    return render_template_string('''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>小学同学名单 - 每周新闻</title>
+    <link rel="icon" href="/static/mzxw_2.png" type="image/png">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh; margin: 0; padding: 70px 14px 40px;
+            font-family: "微软雅黑", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(-45deg, #f0f4f8, #e6f0ff, #d4e4ff, #f0f4f8);
+            background-size: 400% 400%; animation: gradientBG 10s ease infinite;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .back-arrow {
+            position: absolute; top: 20px; left: 20px; font-size: 28px; color: #1a3b8c;
+            cursor: pointer; padding: 6px 12px; border-radius: 8px; text-decoration: none;
+        }
+        .back-arrow:active { background: rgba(26,59,140,0.15); }
+        .ps-wrap { max-width: 760px; margin: 0 auto; }
+        .ps-card { background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: 0 10px 30px rgba(26,59,140,.10); }
+        .ps-title { font-size: 25px; font-weight: 700; color: #1a3b8c; text-align: center; margin: 0 0 10px; }
+        .ps-tip { background: #eef4ff; color: #33508a; border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.7; margin-bottom: 16px; }
+        .ps-msg { background: #e8f4ea; color: #1e6b33; border-radius: 8px; padding: 9px 14px; font-size: 14px; margin-bottom: 14px; text-align: center; }
+        .ps-form { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
+        .ps-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #555; }
+        .ps-form input, .ps-form textarea {
+            border: 1px solid #cfd8e8; border-radius: 8px; padding: 9px 10px; font-size: 14px;
+            font-family: inherit; outline: none; width: 100%; box-sizing: border-box; background: #fff; color: #222;
+        }
+        .ps-form input:focus { border-color: #1a3b8c; box-shadow: 0 0 0 2px rgba(26,59,140,.12); }
+        .ps-btn {
+            border: none; border-radius: 8px; padding: 8px 16px; background: #1a3b8c; color: #fff;
+            font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block;
+        }
+        .ps-btn.danger { background: #e74c3c; }
+        .ps-btn.small { padding: 6px 11px; font-size: 12px; }
+        .ps-inline { display: inline; margin: 0; }
+        details.ps-edit summary {
+            cursor: pointer; color: #1a3b8c; font-size: 12px; font-weight: 600; padding: 6px 11px;
+            background: #eef2ff; border-radius: 8px; list-style: none; display: inline-block;
+        }
+        details.ps-edit summary::-webkit-details-marker { display: none; }
+        details.ps-edit[open] summary { margin-bottom: 8px; }
+        .ps-add { background: #fffaf0; border: 1px solid #ffe0b2; border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+        .ps-add-head { font-size: 15px; font-weight: 700; color: #b45309; margin-bottom: 6px; }
+        .ps-list-title { font-size: 15px; color: #333; font-weight: 700; margin: 4px 0 10px; }
+        .ps-item { border: 1px solid #e5e9f2; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fbfcff; }
+        .ps-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #1a3b8c; }
+        .ps-head span { font-size: 12px; color: #888; font-weight: 400; }
+        .ps-meta { font-size: 12.5px; color: #666; margin-top: 5px; }
+        .ps-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .ps-empty { background: #f5f5f5; color: #777; border-radius: 10px; padding: 18px; text-align: center; font-size: 14px; }
+        @media (max-width: 520px) {
+            body { padding: 64px 10px 30px; }
+            .ps-card { padding: 20px 14px; }
+            .ps-title { font-size: 21px; }
+        }
+    </style>
+    {{ dark_mode_css|safe }}
+</head>
+<body>
+    <a href="{{ url_for('admin') }}" class="back-arrow">←</a>
+    <div class="ps-wrap">
+        <div class="ps-card">
+            <h1 class="ps-title">小学同学名单</h1>
+            {% if msg %}<div class="ps-msg">{{ msg }}</div>{% endif %}
+            <div class="ps-tip">此处储存小学同学的姓名、中学考号、小学考号、密码等信息。名单中的学生（按中学考号匹配）一律不显示在师生档案的同学列表中，效果类似隐藏账号。小学考号格式为 280000XX，可按需增删改。</div>
+            <div class="ps-add">
+                <div class="ps-add-head">＋ 添加小学同学</div>
+                <form class="ps-form" method="post" action="{{ act_url }}">
+                    <input type="hidden" name="act" value="add">
+                    <label>姓名<input type="text" name="name" required placeholder="姓名"></label>
+                    <label>中学考号<input type="text" name="middle_kaohao" placeholder="中学考号（用于隐藏同学列表中的对应学生）"></label>
+                    <label>小学考号<input type="text" name="primary_kaohao" placeholder="小学考号（280000XX）"></label>
+                    <label>密码<input type="text" name="password" placeholder="密码"></label>
+                    <div><button type="submit" class="ps-btn">保存并添加</button></div>
+                </form>
+            </div>
+            <div class="ps-list-title">现有记录（{{ students|length }} 条）</div>
+            {{ rows|safe }}
+        </div>
+    </div>
+</body>
+</html>
+''', dark_mode_css=dark_mode_css, msg=msg, act_url=_act_url, rows=rows, students=primary_school_students)
+
+
+@app.route('/admin/primary_students/action', methods=['POST'])
+@login_required
+@require_admin_pass
+def admin_primary_students_action():
+    global next_primary_student_id
+    if not is_super_admin():
+        return render_no_perm()
+    act = (request.form.get('act') or '').strip()
+    try:
+        sid = int(request.form.get('id', '0'))
+    except (TypeError, ValueError):
+        sid = 0
+    msg = 'invalid'
+    if act == 'add':
+        name = (request.form.get('name') or '').strip()[:80]
+        if name:
+            entry = {
+                'id': next_primary_student_id,
+                'name': name,
+                'middle_kaohao': (request.form.get('middle_kaohao') or '').strip()[:64],
+                'primary_kaohao': (request.form.get('primary_kaohao') or '').strip()[:64],
+                'password': (request.form.get('password') or '').strip()[:128],
+            }
+            next_primary_student_id += 1
+            primary_school_students.append(entry)
+            append_state_event('primary_student_add', **entry)
+            msg = 'added'
+    elif act == 'edit':
+        target = next((x for x in primary_school_students if x.get('id') == sid), None)
+        name = (request.form.get('name') or '').strip()[:80]
+        if target is not None and name:
+            target['name'] = name
+            target['middle_kaohao'] = (request.form.get('middle_kaohao') or '').strip()[:64]
+            target['primary_kaohao'] = (request.form.get('primary_kaohao') or '').strip()[:64]
+            target['password'] = (request.form.get('password') or '').strip()[:128]
+            append_state_event('primary_student_edit', id=sid, name=target['name'],
+                               middle_kaohao=target['middle_kaohao'],
+                               primary_kaohao=target['primary_kaohao'],
+                               password=target['password'])
+            msg = 'edited'
+    elif act == 'del' and sid:
+        before = len(primary_school_students)
+        primary_school_students[:] = [x for x in primary_school_students if x.get('id') != sid]
+        if len(primary_school_students) != before:
+            append_state_event('primary_student_del', id=sid)
+            msg = 'deleted'
+    return redirect(url_for('admin_primary_students', msg=msg))
+
 
 @app.route('/noalladmin')
 @login_required
